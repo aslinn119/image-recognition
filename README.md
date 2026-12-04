@@ -1,1 +1,104 @@
-# image-recognition
+# 图像检索系统
+
+三人计算机视觉课程设计：输入查询图片，从图库中检索包含**同一个具体目标**的其他图片，并在界面展示结果。
+
+仓库地址：<https://github.com/aslinn119/image-recognition>
+
+**当前进度：项目框架已建立，算法、界面和评测尚待实现。** 所有待实现接口都会抛出 `NotImplementedError`，不会返回伪造的检索结果。先完成小图库的完整流程，再扩展数据与实验。
+
+## 先看这里 每个人往哪里交
+
+| 成员 | 主要代码位置 | 自己的实验 | 报告与讲解材料 |
+| --- | --- | --- | --- |
+| **A 特征与建库** | `src/image_retrieval/features.py`、`vocabulary.py`、`build_index.py` | `results/A/`；运行数据放其下 `raw/` | `docs/report/A/`、`slides/A/` |
+| **B 检索与系统** | `src/image_retrieval/retrieval.py`、`app.py` | `results/B/`；运行数据放其下 `raw/` | `docs/report/B/`、`slides/B/` |
+| **C 验证与评测** | `src/image_retrieval/verification.py`、`evaluate.py` | `results/C/`；运行数据放其下 `raw/` | `docs/report/C/`、`slides/C/` |
+
+- **三个人收集的图库图片**：本地 `data/gallery/<target_id>/`；独立查询图片：`data/queries/`。图片和大文件默认不进入 Git。
+- **数据清单与相关性标注**：`data/annotations/`，参考已有的 `*.example.csv`。只提交清单和标注，不把个人电脑绝对路径写入文件。
+- **自动生成的特征、词典、索引**：本地 `cache/`，默认不进入 Git。
+- **实验汇总表、配置与分析**：各自 `results/A/`、`results/B/`、`results/C/`；原始大量输出放对应 `raw/`，通过共享下载方式交接。
+- **最终合并报告**：`docs/report/final/`；最终 PPT：`slides/final/`；视频脚本与下载地址：`video/`；最终提交压缩包：本地 `release/`。
+- **公共接口**：`src/image_retrieval/contracts.py`；**统一配置**：`configs/default.json`。修改前通知调用你模块的组员。
+
+每个人既写代码，也做自己模块的实验、报告与PPT。不要把全部文档和实验留给C，也不要让B负责修复所有人的算法。
+
+## 项目目录
+
+```text
+image-recognition/
+├── README.md                    项目入口与提交位置
+├── CONTRIBUTING.md              分支 提交 文件交接约定
+├── pyproject.toml               Python项目与依赖声明
+├── requirements.txt             安装入口
+├── main.py                      开发期入口 目前仅支持框架检查
+├── configs/default.json         共用参数与相对路径
+├── src/image_retrieval/
+│   ├── contracts.py             共用数据结构 先约定再编码
+│   ├── config.py                配置读取与路径解析 已可用
+│   ├── cli.py                   框架检查 已可用
+│   ├── features.py              A 特征提取与缓存
+│   ├── vocabulary.py            A 词典训练与词频编码
+│   ├── build_index.py           A 离线建库与加载
+│   ├── retrieval.py             B TF-IDF与候选排序
+│   ├── app.py                   B 界面与流程集成
+│   ├── verification.py          C 几何验证 重排 可视化
+│   └── evaluate.py              C 评测入口与汇总
+├── data/
+│   ├── gallery/                 本地图库 不提交图片
+│   ├── queries/                 独立查询图 不提交图片
+│   └── annotations/             清单与标注 可提交CSV
+├── cache/                       本地生成的特征与索引
+├── results/{A,B,C}/             各自实验配置 汇总表 分析
+├── docs/
+│   ├── TASKS.md                 三人任务清单与联调节点
+│   ├── INTERFACES.md            数组形状 坐标 文件格式契约
+│   ├── PROGRESS.md              每日进度与交接记录
+│   └── report/{A,B,C,final}/    分章节报告与合并稿
+├── slides/{A,B,C,final}/        分模块PPT与合并稿
+├── video/                       脚本 字幕 下载地址
+└── release/                     本地最终提交包 不进入Git
+```
+
+## 开始开发
+
+建议三人统一使用 Python 3.11。在项目根目录执行：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python main.py --check
+```
+
+如果 PowerShell 无法激活虚拟环境，可以直接使用 `.\.venv\Scripts\python.exe` 运行安装与检查命令，无须修改系统策略。依赖安装完成后，也可以运行 `image-retrieval --check`。
+
+**框架检查仅检查目录、配置和模块导入，不表示算法已实现。** `main.py` 尚不支持建库、查询或打开界面；对应命令由模块负责人实现后更新本说明。
+
+不安装第三方依赖也可以先运行 `python main.py --check` 检查框架；实际算法开发需要安装依赖。当前依赖范围尚未锁定，首次联调通过后再记录三人实际验证过的版本。
+
+## 三个人现在分别做什么
+
+**A先开始**：实现 `extract_features()`，返回统一的 `FeatureSet`；给C一组真实图对的特征缓存；再实现词典、词频编码和建库。你输出的是**原始词频**，不重复计算TF-IDF。
+
+**B先开始**：按 `contracts.py` 的结构准备小样例，开发TF-IDF、排序和界面；先用明确标为开发样例的数据接通显示，随后替换为A的真实输出。初排候选列表交给C，C返回重排结果。界面方案由B实现时确定，并更新依赖。
+
+**C先开始**：直接用一对真实图片开发匹配与几何验证，无须等待完整词典；随后接入候选列表，编写评测入口。其他两人各自提供实验结果，C负责统一口径与汇总。
+
+模块的函数签名已经留好，详细约定见 [接口说明](docs/INTERFACES.md)，验收条件见 [任务清单](docs/TASKS.md)。
+
+## 每次交付至少带什么
+
+1. 提交到自己负责的代码或材料目录，不要上传整个个人项目副本。
+2. 在 `docs/PROGRESS.md` 写清完成项、调用方式、输入输出、已知问题和接收人。
+3. 涉及算法参数时保存配置；涉及实验时保存真实指标、设备信息和可复现步骤。
+4. 提交前运行 `python main.py --check`；模块实现后再运行自己的真实样例。
+5. 通过分支和Pull Request交给组员检查；不要直接覆盖公共文件。
+
+完整操作见 [协作约定](CONTRIBUTING.md)。报告、PPT和视频的责任分配见 [报告说明](docs/report/README.md)、[PPT说明](slides/README.md)、[视频说明](video/README.md)。
+
+## 数据与最终提交
+
+图库数据、缓存、原始大批量实验输出、视频和最终ZIP默认被 `.gitignore` 排除。**本地有文件不代表队友已拿到**：需要交接这些文件时，使用三人可访问的共享链接，并记录路径、版本和获取方法；不得提交账号、令牌或私人访问凭据。
+
+课程要求包含不少于6000字的Word报告、源码、PPT和展示视频，讲解约10分钟。资料原定截止时间为 **2026年12月6日24:00**；若老师没有延期，应优先跑通系统和完成材料。当前框架本身不构成完成课程任务，也不代表已复现参考论文。

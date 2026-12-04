@@ -1,0 +1,49 @@
+# Python与开发工具
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+.idea/
+.vscode/
+
+# 私密与系统文件
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+Thumbs.db
+.DS_Store
+~$*
+
+# 图库和查询图只保留目录占位
+/data/gallery/*
+!/data/gallery/.gitkeep
+/data/queries/*
+!/data/queries/.gitkeep
+
+# 缓存与索引通过共享方式交接
+/cache/*
+!/cache/README.md
+!/cache/.gitkeep
+
+# 每人原始大量输出不进Git 其余汇总表与分析可提交
+/results/*/raw/*
+!/results/*/raw/.gitkeep
+
+# 视频和最终发布包
+/video/*.mp4
+/video/*.mov
+/video/*.avi
+/video/*.mkv
+/release/*
+!/release/README.md
+!/release/.gitkeep

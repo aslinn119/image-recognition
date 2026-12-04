@@ -1,0 +1,3 @@
+query_id,image_id,relevant
+query_book01_01,data/gallery/book01/view01.jpg,1
+query_book01_01,data/gallery/book01/view02.jpg,1
