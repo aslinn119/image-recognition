@@ -42,3 +42,20 @@ B 可调用 `verify_and_rerank(query_features, initial, index, config)`。A 的�
 人工把不同书放在第一名后，同一本书以 306/417 对内点从第二升至第一，
 不同书以 17/49 对内点降至第二。关闭重排时保留原顺序，缓存缺失时返回明确状态。
 两张匹配图写入 results/C/raw/。此实验只验证两候选接口；B 的实际初排、全查询集评测待联调。
+
+## 2026-12-07 成员 C · 评测入口
+
+使用 `evaluate(query_manifest, relevance_file, index_dir, config, output_dir)`。
+索引与 B 的已保存模型默认在同一目录；如分开存放，可在配置中指定项目相对路径
+`paths.model`。查询清单与 qrels 使用 data/annotations 中的列名，未列出的图库图按不相关处理，
+所以每个查询应标全相关图。无相关目标的查询需至少提供一条显式负例。
+
+每个查询只取一次初排，分别统计原顺序和验证后的顺序。开启重排的在线耗时包含初排、
+再次提取查询特征及访问候选缓存、验证、排序；两组共享同一次初排耗时。
+索引及模型加载单列计时。输出 queries.csv、rankings.csv、summary.json、config.json 和
+environment.json，正查询空结果计零，无相关目标的查询单列。Precision@5 的分母固定为 5。
+
+复测命令：`python results/C/check_evaluation.py data/queries/111.jpg data/gallery/221.jpg data/gallery/112.jpg`。
+一张真实书封查询、两个指定候选，Top-1 从 0 变为 1，Precision@5 都是 0.2。
+另已检查空候选、无相关目标及结果文件生成。这个脚本只替代 A/B 尚未实现的索引加载、
+模型加载和搜索入口，其耗时不能用于正式报告。正式实验需使用真实索引、B 的搜索和完整标注。
