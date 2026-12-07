@@ -4,7 +4,7 @@
 
 仓库地址：<https://github.com/aslinn119/image-recognition>
 
-**当前进度：A第一阶段已实现单图SIFT特征提取、预处理与特征缓存；词典、批量建库、检索、界面和评测尚待实现。** 未完成接口仍抛出 `NotImplementedError`。先完成小图库的完整流程，再扩展数据与实验。
+**当前进度：A第一阶段已实现单图 SIFT 特征提取、预处理与特征缓存，B 已实现 TF-IDF 检索排序和 Streamlit 界面；词典、批量建库、几何验证和评测尚待接通。** 未完成接口仍抛出 `NotImplementedError`。先完成小图库的完整流程，再扩展数据与实验。
 
 ## 先看这里 每个人往哪里交
 
@@ -73,9 +73,13 @@ python main.py --check
 
 如果 PowerShell 无法激活虚拟环境，可以直接使用 `.\.venv\Scripts\python.exe` 运行安装与检查命令，无须修改系统策略。依赖安装完成后，也可以运行 `image-retrieval --check`。
 
-**框架检查仅检查目录、配置和模块导入，不表示算法已实现。** `main.py` 尚不支持建库、查询或打开界面；对应命令由模块负责人实现后更新本说明。
+`python main.py --check` 检查目录、配置和模块导入。在仓库根目录用以下命令打开界面：
 
-不安装第三方依赖也可以先运行 `python main.py --check` 检查框架；实际算法开发需要安装依赖。当前依赖范围尚未锁定，首次联调通过后再记录三人实际验证过的版本。
+```powershell
+python -m streamlit run src/image_retrieval/app.py
+```
+
+A 的接口接通后，可从侧栏加载 `cache/index/` 下的图库索引，或从 `data/gallery/` 重建。检索模型保存到 `cache/retrieval/retrieval.npz`，图库词典、词频或清单变动时会重新计算。查询图只参与编码；平滑 IDF 使用图库计算，公式为 `ln((N + 1) / (df + 1)) + 1`，TF 取原始词频，加权后做 L2 归一化和余弦排序。
 
 ## 三个人现在分别做什么
 
