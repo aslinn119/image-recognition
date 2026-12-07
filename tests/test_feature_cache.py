@@ -65,7 +65,7 @@ def main():
         config = json.load(f)
 
     # 使用之前测试成功的书封图片
-    normal_path = ROOT / "data/gallery/book_01/01.jpg"
+    normal_path = ROOT / "tests/fixtures/book_cover.jpg"
 
     if not normal_path.is_file():
         raise FileNotFoundError("请先准备正常测试图片")

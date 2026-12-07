@@ -30,7 +30,7 @@ def main():
     ) as f:
         config = json.load(f)
 
-    image_path = ROOT / "data/gallery/book_01/01.jpg"
+    image_path = ROOT / "tests/fixtures/book_cover.jpg"
 
     # 提取图片特征
     features = extract_features(image_path, config)
@@ -62,9 +62,10 @@ def main():
     assert features.keypoints.dtype == np.float32
     assert features.descriptors.dtype == np.float32
 
-    if features.status != "ok":
-        print("本次测试未成功提取特征")
-        return
+    if features.status != "ok" or len(features.keypoints) == 0:
+        raise AssertionError(
+            f"正常样例未提取到特征: {features.status}; {features.message}"
+        )
 
     # 查看前5个关键点的坐标
     print("\n前5个关键点:")

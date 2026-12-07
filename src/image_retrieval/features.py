@@ -234,8 +234,15 @@ def save_features(
     )
 
     # 将一张图片的所有特征信息保存到同一个文件
+    # 使用文件句柄，避免NumPy为大写.NPZ路径额外追加.npz。
+    with output_path.open("wb") as cache_file:
+        _write_feature_cache(features, config_json, cache_file)
+
+
+def _write_feature_cache(features: FeatureSet, config_json: str, cache_file) -> None:
+    """写入已打开的文件；保持调用方指定的完整文件名。"""
     np.savez_compressed(
-        output_path,
+        cache_file,
 
         image_id=features.image_id,
         relative_path=features.relative_path,
