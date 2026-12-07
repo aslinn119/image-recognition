@@ -24,11 +24,8 @@ Thumbs.db
 .DS_Store
 ~$*
 
-# 图库和查询图只保留目录占位
-/data/gallery/*
-!/data/gallery/.gitkeep
-/data/queries/*
-!/data/queries/.gitkeep
+# 图库和查询图片随仓库共享，可以正常git add，无须-f
+# 生成的特征、词典和索引仍放在下方忽略的cache目录
 
 # 缓存与索引通过共享方式交接
 /cache/*

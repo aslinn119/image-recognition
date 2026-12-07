@@ -20,8 +20,22 @@ image_id建议直接使用唯一的规范相对路径，queries和qrels中的que
 
 每人整理自己数据的来源、目标含义和使用条件，C合并，三人交叉检查重复图及漏标。保存来源说明为`data/annotations/sources.md`。
 
-## 大文件交接
+## 通过GitHub共享图片
 
-图库和查询图默认被Git忽略。把数据打包到三人可访问的位置，再在本文件下方补充：下载链接、数据版本、目录结构、解压位置、图片数量和校验方式。不要提交私人访问凭据。示例数据模板是格式示范，不能直接拿来跑评测。
+图库`data/gallery/`、查询图`data/queries/`及标注`data/annotations/`均随仓库同步，不再忽略图片。
 
-当前数据下载位置：待三人补充，尚未提供真实图库。
+添加或修改后，在项目根目录执行：
+
+```powershell
+git add data/gallery data/queries data/annotations
+git commit -m "data: update gallery queries and annotations"
+git push origin main
+```
+
+不需要`-f`。其他成员在自己的项目根目录执行`git pull origin main`，即可获得相同的图片和相对路径。三个人分别使用自己的功能分支时，将上面的main替换为实际分支，按协作约定提交Pull Request。
+
+本仓库已有`data/gallery/book_01/01.jpg`、`02.jpg`、`03.jpg`作为共享图库。新增目标单独建文件夹，查询图独立拍摄，并同步更新正式清单与标注；示例CSV仅展示格式，不代表已完成真实标注。
+
+## 生成文件交接
+
+特征缓存、词典和索引继续放在被忽略的`cache/`，各成员按运行说明生成。原始大量输出、视频和最终ZIP仍单独共享，需要时记录下载链接、版本和获取方法，不提交私人访问凭据。

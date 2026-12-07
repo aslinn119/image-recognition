@@ -14,8 +14,8 @@
 | **B 检索与系统** | `src/image_retrieval/retrieval.py`、`app.py` | `results/B/`；运行数据放其下 `raw/` | `docs/report/B/`、`slides/B/` |
 | **C 验证与评测** | `src/image_retrieval/verification.py`、`evaluate.py` | `results/C/`；运行数据放其下 `raw/` | `docs/report/C/`、`slides/C/` |
 
-- **三个人收集的图库图片**：本地 `data/gallery/<target_id>/`；独立查询图片：`data/queries/`。图片和大文件默认不进入 Git。
-- **数据清单与相关性标注**：`data/annotations/`，参考已有的 `*.example.csv`。只提交清单和标注，不把个人电脑绝对路径写入文件。
+- **三个人收集的图库图片**：本地 `data/gallery/<target_id>/`；独立查询图片：`data/queries/`。图库和查询图片可以正常提交到GitHub，组员通过拉取同步；生成的大文件仍不进入Git。
+- **数据清单与相关性标注**：`data/annotations/`，参考已有的 `*.example.csv`。清单和标注随图片一起提交，不把个人电脑绝对路径写入文件。
 - **自动生成的特征、词典、索引**：本地 `cache/`，默认不进入 Git。
 - **实验汇总表、配置与分析**：各自 `results/A/`、`results/B/`、`results/C/`；原始大量输出放对应 `raw/`，通过共享下载方式交接。
 - **最终合并报告**：`docs/report/final/`；最终 PPT：`slides/final/`；视频脚本与下载地址：`video/`；最终提交压缩包：本地 `release/`。
@@ -45,8 +45,8 @@ image-recognition/
 │   ├── verification.py          C 几何验证 重排 可视化
 │   └── evaluate.py              C 评测入口与汇总
 ├── data/
-│   ├── gallery/                 本地图库 不提交图片
-│   ├── queries/                 独立查询图 不提交图片
+│   ├── gallery/                 共享图库 图片随Git提交
+│   ├── queries/                 独立查询图 图片随Git提交
 │   └── annotations/             清单与标注 可提交CSV
 ├── cache/                       本地生成的特征与索引
 ├── results/{A,B,C}/             各自实验配置 汇总表 分析
@@ -91,7 +91,7 @@ python -m unittest discover -s tests -p "test_stage1_regressions.py" -v
 
 第一条生成关键点可视化，第二条检查正常、白图、坏图、中文路径和缺失图片五种情况及缓存一致性，第三条检查回归问题。输出图片和临时缓存保存在Git忽略目录。正常样例读取失败或没有特征时，测试会以失败状态结束。
 
-样例照片用于功能验证；正式图库仍放`data/gallery/`并单独共享。该固定样例不作为独立评测查询。`features.py`为已实现模块，其他阶段仍按任务清单推进。
+样例照片用于功能验证；正式图库放`data/gallery/`，查询图放`data/queries/`，通过GitHub同步。该固定样例不作为独立评测查询。`features.py`为已实现模块，其他阶段仍按任务清单推进。
 
 ### A第二阶段的复跑方法
 
@@ -129,6 +129,14 @@ python -m unittest discover -s tests -p "test_stage*_regressions.py" -v
 
 ## 数据与最终提交
 
-图库数据、缓存、原始大批量实验输出、视频和最终ZIP默认被 `.gitignore` 排除。**本地有文件不代表队友已拿到**：需要交接这些文件时，使用三人可访问的共享链接，并记录路径、版本和获取方法；不得提交账号、令牌或私人访问凭据。
+图库和查询图片随仓库共享。添加图片后执行以下命令，组员再运行`git pull origin main`即可获得相同目录下的图片：
+
+```powershell
+git add data/gallery data/queries data/annotations
+git commit -m "data: update gallery queries and annotations"
+git push origin main
+```
+
+图片不需要`-f`。缓存、原始大批量实验输出、视频和最终ZIP仍被`.gitignore`排除；需要共享时另行提供下载位置、版本和获取方法。不得提交账号、令牌或私人访问凭据。
 
 课程要求包含不少于6000字的Word报告、源码、PPT和展示视频，讲解约10分钟。资料原定截止时间为 **2026年12月6日24:00**；若老师没有延期，应优先跑通系统和完成材料。当前框架本身不构成完成课程任务，也不代表已复现参考论文。
