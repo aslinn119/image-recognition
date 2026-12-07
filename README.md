@@ -4,7 +4,7 @@
 
 仓库地址：<https://github.com/aslinn119/image-recognition>
 
-**当前进度：A第一阶段已实现单图SIFT特征提取、预处理与特征缓存；词典、批量建库、检索、界面和评测尚待实现。** 未完成接口仍抛出 `NotImplementedError`。先完成小图库的完整流程，再扩展数据与实验。
+**当前进度：A已实现单图SIFT特征、缓存、图库批量扫描、清单与日志、缓存有效性检查及自动复用；词典、完整索引、检索、界面和评测尚待实现。** 未完成接口仍抛出 `NotImplementedError`。先完成小图库的完整流程，再扩展数据与实验。
 
 ## 先看这里 每个人往哪里交
 
@@ -93,7 +93,23 @@ python -m unittest discover -s tests -p "test_stage1_regressions.py" -v
 
 样例照片用于功能验证；正式图库仍放`data/gallery/`并单独共享。该固定样例不作为独立评测查询。`features.py`为已实现模块，其他阶段仍按任务清单推进。
 
-**A接下来**：单图特征与缓存已实现。第二阶段完成批量扫描、稳定图片清单、缓存有效性检查及自动复用，再实现词典、词频编码和建库；给C补齐一组真实图对的特征缓存。你输出的是**原始词频**，不重复计算TF-IDF。
+### A第二阶段的复跑方法
+
+```powershell
+# 使用随仓库提供的固定样例，不依赖本地图库
+python tests/test_batch_feature.py
+# 使用自己已准备好的真实图库；连续运行两次检查复用
+python tests/test_batch_feature.py --gallery data/gallery
+python tests/test_batch_feature.py --gallery data/gallery
+# 第一、二阶段共13项自动回归检查
+python -m unittest discover -s tests -p "test_stage*_regressions.py" -v
+```
+
+测试脚本在`results/A/raw/stage2/`生成`gallery.csv`、`build_log.csv`、`feature_cache.json`和`summary.json`；特征缓存保存在`cache/features/`。这些是本地生成文件，默认不随Git上传，C需要缓存和映射时另行共享。默认样例仅做功能验证，使用真实图库才记录相应实验结果。
+
+批量处理入口为`batch_extract_features()`，其四项返回值依次是有效特征、有效清单、全部处理日志、图片ID到缓存相对路径的映射。`build_index()`仍等待视觉词典和词频编码接入，不能当作已完成的完整索引接口使用。
+
+**A接下来**：第三阶段实现词典训练、词频编码、完整建库及索引保存加载；给C交接真实图对的特征缓存。你输出的是**原始词频**，不重复计算TF-IDF。
 
 **B先开始**：按 `contracts.py` 的结构准备小样例，开发TF-IDF、排序和界面；先用明确标为开发样例的数据接通显示，随后替换为A的真实输出。初排候选列表交给C，C返回重排结果。界面方案由B实现时确定，并更新依赖。
 
