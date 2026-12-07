@@ -27,3 +27,18 @@
 - 已有：项目目录、责任划分、公共数据结构、函数签名、配置、框架检查与数据模板。
 - 待完成：全部特征、词典、检索、几何验证、界面、真实数据与实验。
 - 尚无真实实验指标或实际运行效果可用于报告。
+
+## 2026-12-07 成员 C · 两候选重排
+
+B 可调用 `verify_and_rerank(query_features, initial, index, config)`。A 的索引需在
+`index.metadata["feature_cache"]` 提供从 image_id 到项目内相对 NPZ 路径的映射。
+返回值保留初排分数、名次和计时，增加内点统计、验证状态、最终名次和 verification_ms。
+通过验证者按内点数降序排列，同分和未通过者按初排名次排列。
+默认配置要求至少 8 个内点，内点率门槛默认 0.4，可用 verification.min_inlier_ratio 调整。
+
+从根目录运行 `python main.py --check`，然后运行
+`python results/C/check_book_pairs.py data/queries/111.jpg data/gallery/221.jpg data/gallery/112.jpg`。
+三张原图保存在成员 C 本地；也可传入自己的查询、不同目标和同目标照片。
+人工把不同书放在第一名后，同一本书以 306/417 对内点从第二升至第一，
+不同书以 17/49 对内点降至第二。关闭重排时保留原顺序，缓存缺失时返回明确状态。
+两张匹配图写入 results/C/raw/。此实验只验证两候选接口；B 的实际初排、全查询集评测待联调。

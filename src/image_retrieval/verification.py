@@ -4,17 +4,106 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+from dataclasses import replace
+from time import perf_counter
+from zipfile import BadZipFile
 
+from .config import resolve_project_path
 from .contracts import FeatureSet, GalleryIndex, SearchResult
+
+
+def _match(query, gallery, settings):
+    """返回状态、通过比值检验的匹配、符合单应模型的内点。"""
+    import cv2
+    import numpy as np
+    if settings["model"] != "homography":
+        raise ValueError("仅支持 homography 模型")
+    if query.status != "ok" or gallery.status != "ok":
+        return "invalid_features", [], []
+    if query.extraction_config != gallery.extraction_config:
+        return "feature_config_mismatch", [], []
+    if len(gallery.descriptors) < 2:
+        return "insufficient_matches", [], []
+    pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(query.descriptors, gallery.descriptors, k=2)
+    matches = [m for m, n in pairs if m.distance < settings["ratio_threshold"] * n.distance]
+    if len(matches) < 4:
+        return "insufficient_matches", matches, []
+    src = np.float32([query.keypoints[m.queryIdx] for m in matches])
+    dst = np.float32([gallery.keypoints[m.trainIdx] for m in matches])
+    model, mask = cv2.findHomography(src, dst, cv2.RANSAC, settings["ransac_reprojection_threshold"])
+    if model is None or mask is None or not np.isfinite(model).all():
+        return "model_failed", matches, []
+    inliers = [m for m, keep in zip(matches, mask.ravel()) if keep]
+    enough = (len(inliers) >= settings["min_inliers"] and
+              len(inliers) / len(matches) >= settings.get("min_inlier_ratio", 0.4))
+    return ("verified" if enough else "insufficient_inliers"), matches, inliers
 
 
 def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
                       index: GalleryIndex, config: dict[str, Any]) -> SearchResult:
     """保留初排分数；补充验证字段与final_rank；失败候选有明确状态。"""
-    raise NotImplementedError("C待实现：几何验证与重排")
+    from .features import load_features
+    start = perf_counter()
+    settings = config["verification"]
+    cache = index.metadata.get("feature_cache", {})
+    candidates = []
+    for original in sorted(initial.candidates, key=lambda c: c.initial_rank):
+        item = replace(original, matches=0, inliers=0, inlier_ratio=0.0, verified=False,
+                       verification_status="disabled", final_rank=original.initial_rank)
+        candidates.append(item)
+        if not settings["enabled"]:
+            continue
+        if query_features.status != "ok":
+            item.verification_status = "query_" + query_features.status
+            continue
+        if item.image_id not in cache:
+            item.verification_status = "cache_missing"
+            continue
+        try:
+            gallery = load_features(resolve_project_path(cache[item.image_id]))
+        except (OSError, ValueError, KeyError, EOFError, BadZipFile):
+            item.verification_status = "cache_error"
+            continue
+        if gallery.image_id != item.image_id or gallery.relative_path != item.relative_path:
+            item.verification_status = "cache_mismatch"
+            continue
+        status, matches, inliers = _match(query_features, gallery, settings)
+        item.verification_status = status
+        item.matches, item.inliers = len(matches), len(inliers)
+        item.inlier_ratio = item.inliers / item.matches if item.matches else 0.0
+        item.verified = status == "verified"
+    if settings["enabled"]:
+        candidates.sort(key=lambda c: (not c.verified, -c.inliers if c.verified else 0, c.initial_rank))
+        for rank, item in enumerate(candidates, 1):
+            item.final_rank = rank
+    timing = dict(initial.timings_ms)
+    timing["verification_ms"] = (perf_counter() - start) * 1000
+    return SearchResult(candidates, timing, initial.message)
 
 
 def save_match_visualization(query_features: FeatureSet, gallery_features: FeatureSet,
                              output_path: str | Path, config: dict[str, Any]) -> None:
     """在对应的图像坐标系绘制匹配与内点，避免缩放坐标混用。"""
-    raise NotImplementedError("C待实现：匹配可视化")
+    import cv2
+    from .features import read_image
+    def drawing_inputs(features):
+        image = read_image(resolve_project_path(features.relative_path))
+        if image is None or min(features.processed_size) <= 0:
+            raise ValueError(f"无法绘制图片 {features.relative_path}")
+        image = cv2.resize(image, features.processed_size, interpolation=cv2.INTER_AREA)
+        points = [cv2.KeyPoint(float(x), float(y), 1) for x, y in features.keypoints]
+        return image, points
+
+    _, _, inliers = _match(query_features, gallery_features, config["verification"])
+    first, a = drawing_inputs(query_features)
+    second, b = drawing_inputs(gallery_features)
+    canvas = cv2.drawMatches(first, a, second, b, inliers[:60], None,
+                             matchColor=(50, 220, 50), flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS)
+    path = Path(output_path)
+    if not path.is_absolute():
+        path = resolve_project_path(str(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ok, encoded = cv2.imencode(path.suffix, canvas)
+    if not ok:
+        raise OSError(f"无法编码匹配图 {path}")
+    path.write_bytes(encoded.tobytes())
