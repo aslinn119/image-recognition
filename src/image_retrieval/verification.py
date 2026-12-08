@@ -5,11 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 from dataclasses import replace
+from functools import lru_cache
 from time import perf_counter
 from zipfile import BadZipFile
 
 from .config import resolve_project_path
 from .contracts import FeatureSet, GalleryIndex, SearchResult
+
+
+@lru_cache(maxsize=40)
+def _read_cached_features(path, signature):
+    """复用已解压特征。文件标识、大小或修改时间变化时使用新缓存键。"""
+    from .features import load_features
+    return load_features(path)
 
 
 def _match(query, gallery, settings):
@@ -26,6 +34,11 @@ def _match(query, gallery, settings):
         return "insufficient_matches", [], []
     pairs = cv2.BFMatcher(cv2.NORM_L2).knnMatch(query.descriptors, gallery.descriptors, k=2)
     matches = [m for m, n in pairs if m.distance < settings["ratio_threshold"] * n.distance]
+    if settings.get("mutual_nearest", False) and matches:
+        gallery_ids = sorted({m.trainIdx for m in matches})
+        reverse = cv2.BFMatcher(cv2.NORM_L2).match(gallery.descriptors[gallery_ids], query.descriptors)
+        nearest = {gallery_ids[m.queryIdx]: m.trainIdx for m in reverse}
+        matches = [m for m in matches if nearest.get(m.trainIdx) == m.queryIdx]
     if len(matches) < 4:
         return "insufficient_matches", matches, []
     src = np.float32([query.keypoints[m.queryIdx] for m in matches])
@@ -60,7 +73,12 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
             item.verification_status = "cache_missing"
             continue
         try:
-            gallery = load_features(resolve_project_path(cache[item.image_id]))
+            path = resolve_project_path(cache[item.image_id])
+            if settings.get("reuse_gallery_features", False):
+                info = path.stat()
+                gallery = _read_cached_features(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+            else:
+                gallery = load_features(path)
         except (OSError, ValueError, KeyError, EOFError, BadZipFile):
             item.verification_status = "cache_error"
             continue
