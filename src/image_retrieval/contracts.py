@@ -72,3 +72,4 @@ class SearchResult:
     candidates: list[Candidate]
     timings_ms: dict[str, float] = field(default_factory=dict)
     message: str = ""
+    query_status: Literal["ok", "no_features", "read_error", "not_run"] = "not_run"

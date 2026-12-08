@@ -4,7 +4,7 @@
 
 仓库地址：<https://github.com/aslinn119/image-recognition>
 
-**当前进度：A核心功能已实现，包括特征、缓存、批量扫描、视觉词典、原始词频、完整索引构建及保存加载。B、C的检索、界面、几何验证与评测仍待实现。** 未完成接口仍抛出 `NotImplementedError`。A的调用与数据交接详见[交接说明](docs/A_HANDOFF.md)。
+**当前进度：A的完整建库、B的TF-IDF检索、Streamlit界面和直接SIFT匹配对比脚本已实现。C的几何验证与统一评测尚未合并到main。** A的接口与缓存交接详见[交接说明](docs/A_HANDOFF.md)。几何验证尚未接通时，界面会提示并展示初排结果。
 
 ## 先看这里 每个人往哪里交
 
@@ -124,6 +124,29 @@ python -m unittest discover -s tests -p "*regressions.py" -v
 **B先开始**：按 `contracts.py` 的结构准备小样例，开发TF-IDF、排序和界面；先用明确标为开发样例的数据接通显示，随后替换为A的真实输出。初排候选列表交给C，C返回重排结果。界面方案由B实现时确定，并更新依赖。
 
 **C先开始**：直接用一对真实图片开发匹配与几何验证，无须等待完整词典；随后接入候选列表，编写评测入口。其他两人各自提供实验结果，C负责统一口径与汇总。
+
+## B模块的启动与对比实验
+
+在项目根目录安装更新后的依赖，再建库和启动界面：
+
+```powershell
+python -m pip install -r requirements.txt
+python scripts/build_gallery_index.py
+python -m streamlit run src/image_retrieval/app.py
+```
+
+浏览器打开终端显示的本地地址，点击“加载索引”，上传图片并开始检索。支持Top-K、耗时、查询关键点、初排与重排结果展示。默认几何验证尚未接通时会明确提示，不会伪造验证结果。界面在Streamlit 1.58.0环境复测通过。
+
+准备真实的`data/annotations/gallery.csv`、`queries.csv`和`qrels.csv`后，运行B的对比实验：
+
+```powershell
+python -m image_retrieval.baseline
+python -m unittest discover -s tests -p "*regressions.py" -v
+```
+
+对比表写入`results/B/comparison_summary.csv`，逐查询结果写入`results/B/raw/`，配置和环境写入`results/B/run_config.json`。正式标注需按实际图片填写，不能直接用示例CSV。缺失或坏查询图单独记录为read_error，提示修复后重跑；合法但无特征的正查询按未命中统计。Baseline的缓存使用A的内容摘要与配置校验，修改原图后会重建。
+
+本次26项回归检查包括A的18项和B新增8项；验证了缓存更新、坏图修复、两种检索的缺失查询处理、界面加载失败状态清理、模型保存加载和排除查询自身。
 
 模块的函数签名已经留好，详细约定见 [接口说明](docs/INTERFACES.md)，验收条件见 [任务清单](docs/TASKS.md)。
 

@@ -1,6 +1,6 @@
 # 公共接口与文件格式
 
-本文件是A、B、C的交接契约。类型定义见`src/image_retrieval/contracts.py`；A的特征、词典、词频和完整索引已实现，B、C模块仍待实现。实际调用见[A模块交接说明](A_HANDOFF.md)。接口调整时同步更新代码、调用方和本说明。
+本文件是A、B、C的交接契约。类型定义见`src/image_retrieval/contracts.py`；A完整索引和B检索、界面、Baseline已实现，C模块尚未合并。实际调用见[A模块交接说明](A_HANDOFF.md)和README。接口调整时同步更新代码、调用方和本说明。
 
 ## 1 数据流与责任
 
@@ -64,6 +64,8 @@ cache/features/            每图一份特征缓存
 `build_retrieval_model(index, config)`输出IDF和归一化图库向量。B说明并固定TF、IDF平滑和归一化公式，IDF只从图库计算。模型保存时记录对应词典、图库行顺序和配置，加载时校验，避免误配另一份索引。
 
 `search(query_path, index, model, config) -> SearchResult`。查询特征与编码复用A的函数，返回最多`retrieval.candidate_count`个候选。`Candidate`必须带有`image_id`、`relative_path`、`initial_score`、`initial_rank`，初排名次从1开始。分数不是概率。
+
+`SearchResult.query_status`为新增可选字段，默认not_run，合法值为ok、no_features、read_error、not_run。B的词袋检索和Baseline明确填写状态；评测根据状态区分坏图、无特征和正常未命中，不解析提示文字。C重排时应保留输入的query_status以及原有计时，不把成功查询重置为not_run。已有前三个位置参数保持兼容。
 
 排除查询图自身；相同分数用稳定规则打破并列，例如image_id。查询无特征时返回空候选与明确message，不对零向量进行除零归一化。候选不足时返回真实数量。
 

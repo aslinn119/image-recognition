@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 # 在项目根目录运行 python -m pip install -r requirements.txt
 # 依赖统一在pyproject.toml维护 避免两个清单不一致
 -e .

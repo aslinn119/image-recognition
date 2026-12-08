@@ -13,6 +13,7 @@ dependencies = [
   "opencv-python",
   "scikit-learn",
   "Pillow",
+  "streamlit>=1.49",
 ]
 
 [project.scripts]
