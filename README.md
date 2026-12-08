@@ -4,7 +4,7 @@
 
 仓库地址：<https://github.com/aslinn119/image-recognition>
 
-**当前进度：A已实现单图SIFT特征、缓存、图库批量扫描、清单与日志、缓存有效性检查及自动复用；词典、完整索引、检索、界面和评测尚待实现。** 未完成接口仍抛出 `NotImplementedError`。先完成小图库的完整流程，再扩展数据与实验。
+**当前进度：A核心功能已实现，包括特征、缓存、批量扫描、视觉词典、原始词频、完整索引构建及保存加载。B、C的检索、界面、几何验证与评测仍待实现。** 未完成接口仍抛出 `NotImplementedError`。A的调用与数据交接详见[交接说明](docs/A_HANDOFF.md)。
 
 ## 先看这里 每个人往哪里交
 
@@ -107,9 +107,19 @@ python -m unittest discover -s tests -p "test_stage*_regressions.py" -v
 
 测试脚本在`results/A/raw/stage2/`生成`gallery.csv`、`build_log.csv`、`feature_cache.json`和`summary.json`；特征缓存保存在`cache/features/`。这些是本地生成文件，默认不随Git上传，C需要缓存和映射时另行共享。默认样例仅做功能验证，使用真实图库才记录相应实验结果。
 
-批量处理入口为`batch_extract_features()`，其四项返回值依次是有效特征、有效清单、全部处理日志、图片ID到缓存相对路径的映射。`build_index()`仍等待视觉词典和词频编码接入，不能当作已完成的完整索引接口使用。
+批量处理入口为`batch_extract_features()`，其四项返回值依次是有效特征、有效清单、全部处理日志、图片ID到缓存相对路径的映射。完整索引使用`build_index()`、`save_index()`和`load_index()`。
 
-**A接下来**：第三阶段实现词典训练、词频编码、完整建库及索引保存加载；给C交接真实图对的特征缓存。你输出的是**原始词频**，不重复计算TF-IDF。
+### A核心功能的建库与加载
+
+```powershell
+python scripts/build_gallery_index.py
+python scripts/build_gallery_index.py --load-only
+python -m unittest discover -s tests -p "*regressions.py" -v
+```
+
+先按当前配置在本机建立`cache/index/`，再加载检查；缓存默认不进Git。B的查询编码和C的特征读取示例、需要共享的生成文件及版本限制见[交接说明](docs/A_HANDOFF.md)。
+
+**A接下来**：配合B、C联调、扩大多目标图库，开展参数实验并完善报告。你输出的是**原始词频**，TF-IDF由B实现。
 
 **B先开始**：按 `contracts.py` 的结构准备小样例，开发TF-IDF、排序和界面；先用明确标为开发样例的数据接通显示，随后替换为A的真实输出。初排候选列表交给C，C返回重排结果。界面方案由B实现时确定，并更新依赖。
 

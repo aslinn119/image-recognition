@@ -8,12 +8,14 @@ import hashlib
 import json
 import time
 import zipfile
-from dataclasses import replace
+import copy
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import cv2
+import numpy as np
 
 from .contracts import GalleryIndex, GalleryEntry, FeatureSet
 
@@ -22,6 +24,12 @@ from .features import (
     save_features,
     load_features
 )
+
+from .vocabulary import (
+    train_vocabulary,
+    encode_counts
+)
+
 
 
 # ==================== 基础配置 ====================
@@ -655,12 +663,475 @@ def build_index(
 ) -> GalleryIndex:
     """离线建库，返回完整图库索引。"""
 
-    # 第二阶段已完成批量特征提取和缓存管理
-    # 后续接入视觉词典训练及词频编码
-    raise NotImplementedError(
-        "A待实现：视觉词典训练与完整离线建库"
+    start_all = time.perf_counter()
+
+    # 复制配置，避免外部修改影响已经构建的索引
+    config = copy.deepcopy(config)
+
+    print("\n" + "=" * 60)
+    print("开始构建完整图库索引")
+    print("=" * 60)
+
+    # ==================== 1. 批量特征提取 ====================
+
+    start = time.perf_counter()
+
+    features, entries, build_logs, feature_cache = (
+        batch_extract_features(gallery_dir, config)
     )
 
+    feature_ms = (time.perf_counter() - start) * 1000
+
+    if not features:
+        raise ValueError("图库中没有有效图片，无法建立索引")
+
+    print("\n有效图库图片数:", len(features))
+
+    # 记录原始图片及特征缓存的内容摘要
+    source_hashes = {}
+    cache_file_hashes = {}
+
+    # 原图摘要覆盖全部扫描记录。无特征/损坏图片也可能稍后被原地
+    # 替换为有效照片，仅检查有效清单会漏掉这种图库变化。
+    for log in build_logs:
+        try:
+            source_hashes[log["image_id"]] = get_file_hash(log["relative_path"])
+        except OSError:
+            if log["status"] != "read_error":
+                raise RuntimeError(f"图库图片已无法读取，请重新建库: {log['image_id']}")
+            # 无法读取时记为None；之后恢复可读会触发索引失效。
+            source_hashes[log["image_id"]] = None
+
+    for feature, entry in zip(features, entries):
+
+        if entry.image_id not in feature_cache:
+            raise RuntimeError(
+                f"图片缺少特征缓存: {entry.image_id}"
+            )
+
+        image_path = resolve_path(entry.relative_path)
+
+        cache_path = resolve_path(
+            feature_cache[entry.image_id]
+        )
+
+        current_metadata = get_cache_metadata(
+            image_path, config
+        )
+
+        # 再次检查缓存是否有效
+        cached = load_valid_cache(
+            cache_path,
+            cache_path.with_suffix(".json"),
+            current_metadata
+        )
+
+        if cached is None or cached.status != "ok":
+            raise RuntimeError(
+                f"图片缓存已失效，请重新建库: {entry.image_id}"
+            )
+
+        # 确认缓存与本次建库使用的特征完全一致
+        if (
+            not np.array_equal(
+                cached.descriptors, feature.descriptors
+            )
+            or not np.array_equal(
+                cached.keypoints, feature.keypoints
+            )
+        ):
+            raise RuntimeError(
+                f"特征缓存内容不一致: {entry.image_id}"
+            )
+
+        source_hashes[entry.image_id] = (
+            current_metadata["file_hash"]
+        )
+
+        cache_file_hashes[entry.image_id] = (
+            get_file_hash(cache_path)
+        )
+
+    # ==================== 2. 训练视觉词典 ====================
+
+    start = time.perf_counter()
+
+    vocabulary = train_vocabulary(
+        features, config
+    )
+
+    vocabulary_ms = (time.perf_counter() - start) * 1000
+
+    # ==================== 3. 图库词频编码 ====================
+
+    start = time.perf_counter()
+
+    counts_list = []
+
+    for feature in features:
+
+        # 使用全部描述子进行词频编码
+        counts = encode_counts(
+            feature.descriptors,
+            vocabulary
+        )
+
+        counts_list.append(counts)
+
+    # 每张图片的词频向量对应矩阵的一行
+    gallery_counts = np.stack(
+        counts_list,
+        axis=0
+    )
+
+    encoding_ms = (time.perf_counter() - start) * 1000
+
+    # ==================== 4. 生成索引元数据 ====================
+
+    summary = summarize_build(build_logs)
+
+    max_per_image = config["vocabulary"][
+        "max_descriptors_per_image"
+    ]
+
+    # 统计实际参与词典训练的描述子数量
+    sampled_count = sum(
+        min(len(feature.descriptors), max_per_image)
+        for feature in features
+    )
+
+    metadata = {
+        # 索引文件格式版本
+        "schema_version": 1,
+
+        # 完整建库配置
+        "config": config,
+
+        # 图库目录
+        "gallery_dir": get_image_id(gallery_dir),
+
+        # 图片ID与特征缓存路径的对应关系
+        "feature_cache": feature_cache,
+
+        # 原始图片内容摘要
+        "source_hashes": source_hashes,
+
+        # 特征缓存文件内容摘要
+        "cache_file_hashes": cache_file_hashes,
+
+        # 实际特征提取参数
+        "extraction_config": get_extraction_config(config),
+
+        "feature_cache_version": FEATURE_CACHE_VERSION,
+
+        # 矩阵形状及特征数量
+        "vocabulary_shape": list(vocabulary.shape),
+        "counts_shape": list(gallery_counts.shape),
+        "valid_images": len(entries),
+        "total_descriptors": int(gallery_counts.sum()),
+        "sampled_descriptors": sampled_count,
+
+        # 视觉词典训练参数
+        "training_config": {
+            "algorithm": "K-means",
+            "initialization": "K-means++",
+            "max_iterations": 100,
+            "epsilon": 0.1,
+            "attempts": 3,
+            "random_seed": config["vocabulary"]["random_seed"]
+        },
+
+        # 各阶段耗时
+        "timings_ms": {
+            "feature_preparation": round(feature_ms, 3),
+            "vocabulary_training": round(vocabulary_ms, 3),
+            "encoding": round(encoding_ms, 3),
+            "total_build": 0
+        },
+
+        "build_summary": summary,
+        "build_logs": build_logs,
+
+        # 记录运行环境
+        "opencv_version": cv2.__version__,
+        "numpy_version": np.__version__
+    }
+
+    # ==================== 5. 组装完整索引 ====================
+
+    index = GalleryIndex(
+        vocabulary=vocabulary,
+        counts=gallery_counts,
+        entries=entries,
+        metadata=metadata
+    )
+
+    # 检查索引内部的数据一致性
+    validate_index(index)
+
+    metadata["timings_ms"]["total_build"] = round(
+        (time.perf_counter() - start_all) * 1000,
+        3
+    )
+
+    print("\n完整图库索引构建成功")
+    print("视觉词典形状:", index.vocabulary.shape)
+    print("图库词频矩阵形状:", index.counts.shape)
+    print("有效图库图片数:", len(index.entries))
+    print("全部词频总和:", index.counts.sum())
+    print(
+        "建库总耗时:",
+        metadata["timings_ms"]["total_build"],
+        "ms"
+    )
+
+    return index
+
+
+# ==================== 索引一致性检查 ====================
+
+def validate_index(index: GalleryIndex) -> None:
+    """检查图库索引的数据格式和内部一致性。"""
+
+    vocabulary = index.vocabulary
+    counts = index.counts
+    entries = index.entries
+    metadata = index.metadata
+
+    # ==================== 1. 检查格式版本 ====================
+
+    if metadata.get("schema_version") != 1:
+        raise ValueError("不支持的索引格式版本")
+
+    # ==================== 2. 检查视觉词典 ====================
+
+    if vocabulary.ndim != 2 or vocabulary.shape[1] != 128:
+        raise ValueError("视觉词典形状必须为(K, 128)")
+
+    if vocabulary.dtype != np.float32:
+        raise ValueError("视觉词典必须为float32类型")
+
+    if not np.isfinite(vocabulary).all():
+        raise ValueError("视觉词典中存在非法数值")
+
+    k = vocabulary.shape[0]
+
+    if k <= 0:
+        raise ValueError("视觉词典不能为空")
+
+    # ==================== 3. 检查词频矩阵 ====================
+
+    if counts.ndim != 2 or counts.shape[1] != k:
+        raise ValueError("词频矩阵维度与视觉词典不一致")
+
+    if not np.issubdtype(counts.dtype, np.integer):
+        raise ValueError("词频矩阵必须为整数类型")
+
+    if np.any(counts < 0):
+        raise ValueError("词频矩阵不能包含负数")
+
+    if counts.shape[0] != len(entries):
+        raise ValueError("词频矩阵行数与图片清单不一致")
+
+    if not entries:
+        raise ValueError("索引中没有有效图片")
+
+    # ==================== 4. 检查图片清单 ====================
+
+    image_ids = [
+        entry.image_id
+        for entry in entries
+    ]
+
+    if len(set(image_ids)) != len(image_ids):
+        raise ValueError("图库中存在重复图片ID")
+
+    if image_ids != sorted(image_ids):
+        raise ValueError("图片清单顺序不正确")
+
+    for entry in entries:
+
+        if entry.status != "ok":
+            raise ValueError("索引中包含无效图片")
+
+        if entry.num_features <= 0:
+            raise ValueError("有效图片的特征数量必须大于0")
+
+        if entry.image_id != entry.relative_path:
+            raise ValueError("图片ID与相对路径不一致")
+
+        if get_image_id(entry.relative_path) != entry.relative_path:
+            raise ValueError("图片路径不符合项目相对路径约定")
+
+    # ==================== 5. 检查每行词频总和 ====================
+
+    expected_sums = np.array([
+        entry.num_features
+        for entry in entries
+    ])
+
+    actual_sums = counts.sum(axis=1)
+
+    if not np.array_equal(
+        expected_sums,
+        actual_sums
+    ):
+        raise ValueError("词频总和与原始描述子数量不一致")
+
+    # ==================== 6. 检查索引元数据 ====================
+
+    config = metadata["config"]
+
+    if config["vocabulary"]["size"] != k:
+        raise ValueError("配置中的词典规模与实际词典不一致")
+
+    if metadata["vocabulary_shape"] != list(vocabulary.shape):
+        raise ValueError("元数据中的词典形状不一致")
+
+    if metadata["counts_shape"] != list(counts.shape):
+        raise ValueError("元数据中的词频矩阵形状不一致")
+
+    if metadata["valid_images"] != len(entries):
+        raise ValueError("元数据中的图库数量不一致")
+
+    if metadata["total_descriptors"] != int(counts.sum()):
+        raise ValueError("元数据中的描述子数量不一致")
+
+    if (
+        metadata["extraction_config"]
+        != get_extraction_config(config)
+    ):
+        raise ValueError("索引的特征提取配置不一致")
+
+    # ==================== 7. 检查缓存映射 ====================
+
+    feature_cache = metadata["feature_cache"]
+
+    if set(feature_cache) != set(image_ids):
+        raise ValueError("特征缓存映射与图片清单不一致")
+
+    scanned_image_ids = {log["image_id"] for log in metadata["build_logs"]}
+    if set(metadata["source_hashes"]) != scanned_image_ids:
+        raise ValueError("原图摘要记录与全部扫描清单不一致，请重新建库")
+
+    if set(metadata["cache_file_hashes"]) != set(image_ids):
+        raise ValueError("缓存摘要记录与图片清单不一致")
+
+    for entry in entries:
+
+        cache_path = feature_cache[entry.image_id]
+
+        if get_image_id(cache_path) != cache_path:
+            raise ValueError("缓存路径不是规范的项目相对路径")
+
+
+# ==================== 原图与特征缓存检查 ====================
+
+def validate_index_sources(index: GalleryIndex) -> None:
+    """检查当前图库原图和特征缓存是否与建库时一致。"""
+
+    metadata = index.metadata
+    config = metadata["config"]
+
+    if (
+        metadata["feature_cache_version"]
+        != FEATURE_CACHE_VERSION
+    ):
+        raise ValueError("特征缓存算法版本已变化，请重新建库")
+
+    if metadata["opencv_version"] != cv2.__version__:
+        raise ValueError("OpenCV版本已变化，请重新建库")
+
+    # 根据建库日志获得上一次扫描的全部图片ID
+    saved_image_ids = {
+        log["image_id"]
+        for log in metadata["build_logs"]
+    }
+
+    # 重新扫描图库，检查是否新增或删除了图片
+    current_image_ids = {
+        get_image_id(path)
+        for path in scan_gallery(metadata["gallery_dir"])
+    }
+
+    if saved_image_ids != current_image_ids:
+        raise ValueError("图库图片清单已变化，请重新建库")
+
+    # 校验全部原图，而不仅是有效图片。无特征/损坏图被修复后也需重建。
+    for image_id in saved_image_ids:
+        try:
+            actual_hash = get_file_hash(image_id)
+        except OSError:
+            actual_hash = None
+        if actual_hash != metadata["source_hashes"][image_id]:
+            raise ValueError(f"图库原图内容或可读状态已变化，请重新建库: {image_id}")
+
+    for entry in index.entries:
+
+        image_id = entry.image_id
+
+        image_path = resolve_path(entry.relative_path)
+
+        if not image_path.is_file():
+            raise FileNotFoundError(
+                f"图库原图不存在: {entry.relative_path}"
+            )
+
+        # 检查原图内容是否发生改变
+        if (
+            get_file_hash(image_path)
+            != metadata["source_hashes"][image_id]
+        ):
+            raise ValueError(
+                f"图库原图已修改，请重新建库: {image_id}"
+            )
+
+        cache_path = resolve_path(
+            metadata["feature_cache"][image_id]
+        )
+
+        if not cache_path.is_file():
+            raise FileNotFoundError(
+                f"特征缓存不存在: {image_id}"
+            )
+
+        # 检查特征缓存内容是否发生改变
+        if (
+            get_file_hash(cache_path)
+            != metadata["cache_file_hashes"][image_id]
+        ):
+            raise ValueError(
+                f"特征缓存已变化，请重新建库: {image_id}"
+            )
+
+        # 检查特征缓存对应的JSON元数据
+        metadata_path = cache_path.with_suffix(".json")
+
+        if not metadata_path.is_file():
+            raise FileNotFoundError(
+                f"特征缓存元数据不存在: {image_id}"
+            )
+
+        with metadata_path.open(
+            "r", encoding="utf-8"
+        ) as f:
+            cache_metadata = json.load(f)
+
+        expected_metadata = {
+            "image_id": image_id,
+            "file_hash": metadata["source_hashes"][image_id],
+            "extraction_config": get_extraction_config(config),
+            "cache_version": FEATURE_CACHE_VERSION,
+            "opencv_version": cv2.__version__
+        }
+
+        if cache_metadata != expected_metadata:
+            raise ValueError(
+                f"特征缓存元数据不一致: {image_id}"
+            )
+
+
+# ==================== 索引持久化 ====================
 
 def save_index(
     index: GalleryIndex,
@@ -668,16 +1139,257 @@ def save_index(
 ) -> None:
     """保存完整图库索引。"""
 
-    raise NotImplementedError(
-        "A待实现：索引保存"
+    # 保存之前检查数据及原始文件是否一致
+    validate_index(index)
+    validate_index_sources(index)
+
+    output_dir = resolve_path(output_dir)
+
+    output_dir.mkdir(
+        parents=True,
+        exist_ok=True
     )
 
+    # 定义各个输出文件路径
+    vocabulary_path = output_dir / "vocabulary.npy"
+    counts_path = output_dir / "gallery_counts.npy"
+    gallery_path = output_dir / "gallery.csv"
+    metadata_path = output_dir / "metadata.json"
+    log_path = output_dir / "build_log.csv"
+
+    # 先移除旧元数据
+    # 避免保存中途失败后将新旧文件混合使用
+    metadata_path.unlink(missing_ok=True)
+
+    # ==================== 1. 保存视觉词典 ====================
+
+    np.save(
+        vocabulary_path,
+        index.vocabulary,
+        allow_pickle=False
+    )
+
+    # ==================== 2. 保存词频矩阵 ====================
+
+    np.save(
+        counts_path,
+        index.counts,
+        allow_pickle=False
+    )
+
+    # ==================== 3. 保存图片清单 ====================
+
+    save_gallery_manifest(
+        index.entries,
+        gallery_path
+    )
+
+    # ==================== 4. 保存建库日志 ====================
+
+    save_build_log(
+        index.metadata["build_logs"],
+        log_path
+    )
+
+    # ==================== 5. 计算文件摘要 ====================
+
+    metadata = copy.deepcopy(index.metadata)
+
+    # 建库日志已经保存为CSV，不在JSON中重复保存
+    metadata.pop("build_logs", None)
+
+    # 记录各个索引文件的内容摘要
+    metadata["file_hashes"] = {
+        "vocabulary.npy": get_file_hash(vocabulary_path),
+        "gallery_counts.npy": get_file_hash(counts_path),
+        "gallery.csv": get_file_hash(gallery_path),
+        "build_log.csv": get_file_hash(log_path)
+    }
+
+    # ==================== 6. 最后保存元数据 ====================
+
+    with metadata_path.open(
+        "w",
+        encoding="utf-8"
+    ) as f:
+
+        json.dump(
+            metadata,
+            f,
+            ensure_ascii=False,
+            indent=4
+        )
+
+    print("\n完整图库索引保存成功")
+    print("保存目录:", output_dir)
+
+
+# ==================== 索引加载 ====================
 
 def load_index(
     index_dir: str | Path
 ) -> GalleryIndex:
     """加载完整图库索引并检查配置一致性。"""
 
-    raise NotImplementedError(
-        "A待实现：索引加载与配置一致性检查"
+    index_dir = resolve_path(index_dir)
+
+    # ==================== 1. 检查必要文件 ====================
+
+    required_files = [
+        "vocabulary.npy",
+        "gallery_counts.npy",
+        "gallery.csv",
+        "metadata.json",
+        "build_log.csv"
+    ]
+
+    for filename in required_files:
+
+        file_path = index_dir / filename
+
+        if not file_path.is_file():
+            raise FileNotFoundError(
+                f"索引文件缺失: {file_path}"
+            )
+
+    # ==================== 2. 加载元数据 ====================
+
+    with (index_dir / "metadata.json").open(
+        "r",
+        encoding="utf-8"
+    ) as f:
+
+        metadata = json.load(f)
+
+    if metadata.get("schema_version") != 1:
+        raise ValueError("不支持的图库索引版本")
+
+    # ==================== 3. 检查文件完整性 ====================
+
+    file_hashes = metadata["file_hashes"]
+
+    for filename in required_files:
+
+        # metadata.json记录的是其他文件的摘要
+        if filename == "metadata.json":
+            continue
+
+        actual_hash = get_file_hash(
+            index_dir / filename
+        )
+
+        expected_hash = file_hashes[filename]
+
+        if actual_hash != expected_hash:
+            raise ValueError(
+                f"索引文件已损坏或被修改: {filename}"
+            )
+
+    # ==================== 4. 加载数组 ====================
+
+    vocabulary = np.load(
+        index_dir / "vocabulary.npy",
+        allow_pickle=False
     )
+
+    gallery_counts = np.load(
+        index_dir / "gallery_counts.npy",
+        allow_pickle=False
+    )
+
+    # ==================== 5. 加载图片清单 ====================
+
+    entries = []
+
+    with (index_dir / "gallery.csv").open(
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+    ) as f:
+
+        reader = csv.DictReader(f)
+
+        for row in reader:
+
+            entry = GalleryEntry(
+                image_id=row["image_id"],
+                relative_path=row["relative_path"],
+                status=row["status"],
+                num_features=int(row["num_features"])
+            )
+
+            entries.append(entry)
+
+    # ==================== 6. 恢复建库日志 ====================
+
+    build_logs = []
+
+    with (index_dir / "build_log.csv").open(
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+    ) as f:
+
+        reader = csv.DictReader(f)
+
+        for row in reader:
+
+            row["num_features"] = int(
+                row["num_features"]
+            )
+
+            row["elapsed_ms"] = float(
+                row["elapsed_ms"]
+            )
+
+            build_logs.append(row)
+
+    metadata["build_logs"] = build_logs
+
+    # ==================== 7. 恢复索引对象 ====================
+
+    index = GalleryIndex(
+        vocabulary=vocabulary,
+        counts=gallery_counts,
+        entries=entries,
+        metadata=metadata
+    )
+
+    # 检查索引内部的数据一致性
+    validate_index(index)
+
+    # 检查图库原图及特征缓存是否发生变化
+    validate_index_sources(index)
+
+    print("\n图库索引加载成功")
+    print("视觉词典形状:", index.vocabulary.shape)
+    print("词频矩阵形状:", index.counts.shape)
+    print("有效图库图片数:", len(index.entries))
+
+    return index
+
+
+# ==================== 外部配置一致性检查 ====================
+
+def check_index_config(
+    index: GalleryIndex,
+    config: dict[str, Any]
+) -> None:
+    """检查当前运行配置是否与离线索引兼容。"""
+
+    saved_config = index.metadata["config"]
+
+    # 检查实际使用的特征提取参数
+    if (
+        get_extraction_config(config)
+        != index.metadata["extraction_config"]
+    ):
+        raise ValueError(
+            "当前特征提取配置与索引不一致，请重新建库"
+        )
+
+    # 检查词典训练参数
+    if config["vocabulary"] != saved_config["vocabulary"]:
+        raise ValueError(
+            "当前词典配置与索引不一致，请重新建库"
+        )
