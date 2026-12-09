@@ -70,3 +70,39 @@
 - 用三张测试图和固定词频验证了排序、分数归一化、索引比对、模型保存重载、排除原图及其字节相同的副本；用实际 SIFT、测试编码器及 Streamlit `AppTest` 验证了图片上传、关键点缩放绘制、结果数量及几何验证接口调用。
 - 界面用 Streamlit 1.58.0 与 `.streamlit/config.toml` 浅色主题本地验证。调整结果数量、切换标签页或勾选关键点预览会保留本次查询，换图、加载或重建索引、切换几何验证会清除旧结果。依赖由 `pyproject.toml` 统一声明，仍通过 `requirements.txt` 安装。
 - 联调输入为 A 的 `GalleryIndex` 与 `encode_counts()`，输出为 C 可接收的 `FeatureSet` 与 `SearchResult`。目前仓库的词频编码、建库加载和几何验证仍为占位。测试索引和替身仅用于本地检查。
+
+## 2026-12-07 成员 C · 两候选重排
+
+B 可调用 `verify_and_rerank(query_features, initial, index, config)`。A 的索引需在
+`index.metadata["feature_cache"]` 提供从 image_id 到项目内相对 NPZ 路径的映射。
+返回值保留初排分数、名次和计时，增加内点统计、验证状态、最终名次和 verification_ms。
+通过验证者按内点数降序排列，同分和未通过者按初排名次排列。
+默认配置要求至少 8 个内点，内点率门槛默认 0.4，可用 verification.min_inlier_ratio 调整。
+
+从根目录运行 `python main.py --check`，然后运行
+`python results/C/check_book_pairs.py data/queries/111.jpg data/gallery/221.jpg data/gallery/112.jpg`。
+三张原图保存在成员 C 本地；也可传入自己的查询、不同目标和同目标照片。
+人工把不同书放在第一名后，同一本书以 306/417 对内点从第二升至第一，
+不同书以 17/49 对内点降至第二。关闭重排时保留原顺序，缓存缺失时返回明确状态。
+两张匹配图写入 results/C/raw/。此实验只验证两候选接口；B 的实际初排、全查询集评测待联调。
+
+## 2026-12-07 成员 C · 评测入口
+
+使用 `evaluate(query_manifest, relevance_file, index_dir, config, output_dir)`。
+索引与 B 的已保存模型默认在同一目录；如分开存放，可在配置中指定项目相对路径
+`paths.model`。查询清单与 qrels 使用 data/annotations 中的列名，未列出的图库图按不相关处理，
+所以每个查询应标全相关图。无相关目标的查询需至少提供一条显式负例。
+
+每个查询只取一次初排，分别统计原顺序和验证后的顺序。开启重排的在线耗时包含初排、
+再次提取查询特征及访问候选缓存、验证、排序；两组共享同一次初排耗时。
+索引及模型加载单列计时。输出 queries.csv、rankings.csv、summary.json、config.json 和
+environment.json，正查询空结果计零，无相关目标的查询单列。Precision@5 的分母固定为 5。
+
+复测命令：`python results/C/check_evaluation.py data/queries/111.jpg data/gallery/221.jpg data/gallery/112.jpg`。
+一张真实书封查询、两个指定候选，Top-1 从 0 变为 1，Precision@5 都是 0.2。
+另已检查空候选、无相关目标及结果文件生成。这个脚本只替代 A/B 尚未实现的索引加载、
+模型加载和搜索入口，其耗时不能用于正式报告。正式实验需使用真实索引、B 的搜索和完整标注。
+
+## 2026-12-09 三人联调
+
+评测复用 B 的查询特征，默认读取与界面相同的 cache/retrieval 模型，兼容模型与索引同目录。开启验证时，验证计时包括候选缓存读取、匹配和重排。前面的 12 月 7 日记录描述早期原型。

@@ -23,7 +23,8 @@ from image_retrieval.retrieval import (
     load_retrieval_model,
     save_retrieval_model,
 )
-from image_retrieval.verification import verify_and_rerank
+from image_retrieval.features import load_features
+from image_retrieval.verification import draw_match_visualization, verify_and_rerank
 
 PREVIEW_MAX_HEIGHT = 220
 
@@ -216,10 +217,9 @@ def _show_compare_table(items) -> None:
             "最终名次": rank,
         })
     st.dataframe(rows, width="stretch", hide_index=True)
-    st.caption("几何匹配连线图接口（verification.save_match_visualization）已预留，待验证模块接入后可在此查看匹配细节。")
 
 
-def _show_results(saved: dict[str, Any] | None, k: int) -> None:
+def _show_results(saved: dict[str, Any] | None, k: int, config: dict[str, Any]) -> None:
     items = saved["result"].candidates[:k] if saved is not None else []
     if saved is not None:
         if saved["warning"]:
@@ -244,6 +244,21 @@ def _show_results(saved: dict[str, Any] | None, k: int) -> None:
             st.info(saved["result"].message or "没有可对比的候选图片")
         else:
             _show_compare_table(items)
+            available = {item.image_id: item for item in items if item.inliers > 0}
+            if available:
+                selected = st.selectbox("查看内点连线", list(available), index=None,
+                                        placeholder="选择一张候选图")
+                if selected is not None:
+                    index, _ = st.session_state["gallery"]
+                    try:
+                        path = index.metadata["feature_cache"][selected]
+                        features = load_features(resolve_project_path(path))
+                        image = cv2.imdecode(np.frombuffer(saved["query"], np.uint8), cv2.IMREAD_COLOR)
+                        canvas = draw_match_visualization(saved["feat"], features, config, image)
+                        st.image(canvas, channels="BGR", width="stretch",
+                                 caption=f"{_status_text(available[selected])} · 最多显示 60 对内点")
+                    except (OSError, KeyError, ValueError, cv2.error):
+                        st.warning("无法绘制连线，请检查图片和特征缓存。")
 
 
 def run_app(config: dict[str, Any]) -> None:
@@ -288,6 +303,11 @@ def run_app(config: dict[str, Any]) -> None:
             on_change=_clear_result,
         )
 
+        mutual = st.checkbox("双向匹配", value=config["verification"].get("mutual_nearest", False),
+                             disabled=not verify, on_change=_clear_result)
+        config = {**config, "verification": {**config["verification"], "enabled": verify,
+                                              "mutual_nearest": mutual}}
+
     saved = st.session_state.get("last_search")
     left, right = st.columns([1, 2.2], gap="medium")
 
@@ -312,7 +332,7 @@ def run_app(config: dict[str, Any]) -> None:
 
     with right.container(border=True):
         _show_metrics(gallery, saved)
-        _show_results(saved, k)
+        _show_results(saved, k, config)
 
 
 if __name__ == "__main__":

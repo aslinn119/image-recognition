@@ -1,0 +1,5 @@
+﻿query,mutual,returned,falsely_verified
+data/negative/111.jpg,False,10,6
+data/negative/111.jpg,True,10,0
+data/negative/221.jpg,False,10,5
+data/negative/221.jpg,True,10,0
