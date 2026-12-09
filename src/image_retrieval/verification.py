@@ -59,19 +59,17 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
     start = perf_counter()
     settings = config["verification"]
     cache = index.metadata.get("feature_cache", {})
-    candidates = []
-    for original in sorted(initial.candidates, key=lambda c: c.initial_rank):
+    def verify_one(original):
         item = replace(original, matches=0, inliers=0, inlier_ratio=0.0, verified=False,
                        verification_status="disabled", final_rank=original.initial_rank)
-        candidates.append(item)
         if not settings["enabled"]:
-            continue
+            return item
         if query_features.status != "ok":
             item.verification_status = "query_" + query_features.status
-            continue
+            return item
         if item.image_id not in cache:
             item.verification_status = "cache_missing"
-            continue
+            return item
         try:
             path = resolve_project_path(cache[item.image_id])
             if settings.get("reuse_gallery_features", False):
@@ -81,15 +79,25 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
                 gallery = load_features(path)
         except (OSError, ValueError, KeyError, EOFError, BadZipFile):
             item.verification_status = "cache_error"
-            continue
+            return item
         if gallery.image_id != item.image_id or gallery.relative_path != item.relative_path:
             item.verification_status = "cache_mismatch"
-            continue
+            return item
         status, matches, inliers = _match(query_features, gallery, settings)
         item.verification_status = status
         item.matches, item.inliers = len(matches), len(inliers)
         item.inlier_ratio = item.inliers / item.matches if item.matches else 0.0
         item.verified = status == "verified"
+        return item
+
+    ordered = sorted(initial.candidates, key=lambda c: c.initial_rank)
+    workers = settings.get("workers", 1)
+    if workers > 1 and settings["enabled"]:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(workers, 8)) as pool:
+            candidates = list(pool.map(verify_one, ordered))
+    else:
+        candidates = list(map(verify_one, ordered))
     if settings["enabled"]:
         candidates.sort(key=lambda c: (not c.verified, -c.inliers if c.verified else 0, c.initial_rank))
         for rank, item in enumerate(candidates, 1):
@@ -97,6 +105,26 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
     timing = dict(initial.timings_ms)
     timing["verification_ms"] = (perf_counter() - start) * 1000
     return replace(initial, candidates=candidates, timings_ms=timing)
+
+
+def _spread_matches(inliers, query, limit=60):
+    """优先展示各区域距离最小的内点，再逐轮补齐。仅影响绘图。"""
+    from itertools import zip_longest
+
+    width, height = query.processed_size
+    cells = {}
+    for match in sorted(inliers, key=lambda m: m.distance):
+        x, y = query.keypoints[match.queryIdx]
+        cell = (int(8 * x / width), int(8 * y / height))
+        cells.setdefault(cell, []).append(match)
+    chosen = []
+    for layer in zip_longest(*cells.values()):
+        for match in layer:
+            if match is not None:
+                chosen.append(match)
+                if len(chosen) == limit:
+                    return chosen
+    return chosen
 
 
 def draw_match_visualization(query_features: FeatureSet, gallery_features: FeatureSet,
@@ -116,7 +144,7 @@ def draw_match_visualization(query_features: FeatureSet, gallery_features: Featu
     _, _, inliers = _match(query_features, gallery_features, config["verification"])
     first, a = drawing_inputs(query_features, query_image)
     second, b = drawing_inputs(gallery_features)
-    return cv2.drawMatches(first, a, second, b, inliers[:60], None,
+    return cv2.drawMatches(first, a, second, b, _spread_matches(inliers, query_features), None,
                              matchColor=(50, 220, 50), flags=cv2.DrawMatchesFlags_NOT_DRAW_SINGLE_POINTS)
 
 

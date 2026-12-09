@@ -72,7 +72,7 @@ def search(query_path: str | Path, index: GalleryIndex, model: RetrievalModel,
 
 def _search_with_features(query_path: str | Path, index: GalleryIndex,
                           model: RetrievalModel,
-                          config: dict[str, Any]) -> tuple[SearchResult, FeatureSet | None]:
+                          config: dict[str, Any], *, gray_transform=None) -> tuple[SearchResult, FeatureSet | None]:
     if not index.entries:
         return SearchResult([], message="图库索引为空"), None
     _check_model(index, model)
@@ -83,7 +83,11 @@ def _search_with_features(query_path: str | Path, index: GalleryIndex,
         return SearchResult([], message="查询图片不存在或路径不在项目目录内", query_status="read_error"), None
 
     start = perf_counter()
-    feat = extract_features(path, cfg)
+    if gray_transform is None:
+        feat = extract_features(path, cfg)
+    else:
+        from .features import _extract_features
+        feat = _extract_features(path, cfg, gray_transform)
     t_feat = perf_counter()
     times = {"feature_ms": (t_feat - start) * 1000}
     if feat.status != "ok":

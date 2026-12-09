@@ -89,6 +89,10 @@ def extract_features(
 ) -> FeatureSet:
     """返回处理图坐标系关键点；坏图与无特征图使用明确status。"""
 
+    return _extract_features(image_path, config)
+
+
+def _extract_features(image_path, config, gray_transform=None):
     # 统一读取完整配置字典中的features部分
     feature_config = config["features"]
 
@@ -151,6 +155,9 @@ def extract_features(
     result = preprocess_image(
         image, max_image_side
     )
+
+    if gray_transform is not None:
+        result["gray"] = gray_transform(result["gray"])
 
     # 创建SIFT特征提取器
     sift = cv2.SIFT_create(
