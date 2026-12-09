@@ -1,4 +1,16 @@
 query_id,relative_path
+book_01_q01,data/queries/book_01_q01.jpg
+book_01_q02,data/queries/book_01_q02.jpg
+book_01_q03,data/queries/book_01_q03.jpg
+book_02_q01,data/queries/book_02_q01.jpg
+book_02_q02,data/queries/book_02_q02.jpg
+book_02_q03,data/queries/book_02_q03.jpg
+book_03_q01,data/queries/book_03_q01.jpg
+book_03_q02,data/queries/book_03_q02.jpg
+book_03_q03,data/queries/book_03_q03.jpg
+book_04_q01,data/queries/book_04_q01.jpg
+book_04_q02,data/queries/book_04_q02.jpg
+book_04_q03,data/queries/book_04_q03.jpg
 package_01_q01,data/queries/package_01_q01.jpg
 package_01_q02,data/queries/package_01_q02.jpg
 package_01_q03,data/queries/package_01_q03.jpg
