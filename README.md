@@ -177,3 +177,5 @@ git push origin main
 ### 成员 C 的增强检索（可选）
 
 加载图库后，在侧栏开启“几何验证”“增强检索”和“双向匹配”，上传查询图并开始检索。普通模式保持原设置。增强模式用 4 个线程验证候选并缓存图库特征。没有可靠匹配时会折叠展示候选，仍可展开核对。详见[复测方法与限制](results/C/robust/README.md)。
+
+正式 120 张图库演示可在项目根目录运行 `python -m streamlit run scripts/formal_app.py`，首次使用请重建索引，已有对应索引可直接加载。[正式图库性能复测](results/C/formal/README.md)

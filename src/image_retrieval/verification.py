@@ -13,11 +13,14 @@ from .config import resolve_project_path
 from .contracts import FeatureSet, GalleryIndex, SearchResult
 
 
-@lru_cache(maxsize=40)
-def _read_cached_features(path, signature):
+def _load_gallery_features(path, signature):
     """复用已解压特征。文件标识、大小或修改时间变化时使用新缓存键。"""
     from .features import load_features
     return load_features(path)
+
+
+_read_cached_features = lru_cache(maxsize=40)(_load_gallery_features)
+_read_formal_features = lru_cache(maxsize=120)(_load_gallery_features)
 
 
 def _match(query, gallery, settings):
@@ -59,6 +62,8 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
     start = perf_counter()
     settings = config["verification"]
     cache = index.metadata.get("feature_cache", {})
+    read_cached = _read_formal_features if settings.get("formal_gallery_cache") else _read_cached_features
+
     def verify_one(original):
         item = replace(original, matches=0, inliers=0, inlier_ratio=0.0, verified=False,
                        verification_status="disabled", final_rank=original.initial_rank)
@@ -74,7 +79,7 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
             path = resolve_project_path(cache[item.image_id])
             if settings.get("reuse_gallery_features", False):
                 info = path.stat()
-                gallery = _read_cached_features(path, (info.st_ino, info.st_mtime_ns, info.st_size))
+                gallery = read_cached(path, (info.st_ino, info.st_mtime_ns, info.st_size))
             else:
                 gallery = load_features(path)
         except (OSError, ValueError, KeyError, EOFError, BadZipFile):
