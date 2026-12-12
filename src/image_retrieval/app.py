@@ -357,7 +357,7 @@ def run_app(config: dict[str, Any]) -> None:
         mutual = st.checkbox("双向匹配", value=robust or config["verification"].get("mutual_nearest", False),
                              disabled=not verify, on_change=_clear_result)
         config = {**config, "verification": {**config["verification"], "enabled": verify,
-                                              "mutual_nearest": mutual}}
+                                              "mutual_nearest": mutual, "retry_weak": verify and robust}}
 
     saved = st.session_state.get("last_search")
     left, right = st.columns([1, 2.2], gap="medium")

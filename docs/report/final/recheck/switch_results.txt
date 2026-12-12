@@ -1,0 +1,6 @@
+formal False 0 skipped
+formal True 1 retained
+formal False 0 skipped
+adaptive False 0 skipped
+adaptive True 1 retained
+adaptive False 0 skipped
