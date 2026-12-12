@@ -253,6 +253,10 @@ def _show_results(saved: dict[str, Any] | None, k: int, config: dict[str, Any]) 
             st.caption("已采用增强后的查询特征，耗时包含两次检索。")
         elif saved.get("retry") == "retained":
             st.caption("增强后证据仍不足，保留原始排名。")
+        if config["verification"].get("first_pass") and saved["result"].candidates:
+            checked = sum(c.verification_status not in {"not_run", "disabled"} for c in saved["result"].candidates)
+            if checked:
+                st.caption(f"本次验证 {checked} 张候选图")
         summary = f"候选图 {len(items)} 张"
         if saved["elapsed_ms"] is not None:
             summary += f" · 查询耗时 {saved['elapsed_ms']:.1f} 毫秒"
@@ -332,7 +336,11 @@ def run_app(config: dict[str, Any]) -> None:
                 n,
                 min(n, max(1, config["retrieval"]["display_top_k"])),
                 key="display_top_k",
+                on_change=_clear_result if config["verification"].get("first_pass") else None,
             )
+        if config["verification"].get("first_pass"):
+            config = {**config, "retrieval": {**config["retrieval"], "display_top_k": k}}
+            st.caption("先验证 20 张，通过数不足显示数量时扩至 25 张。调整数量后请重新检索。")
         verify = st.toggle(
             "几何验证",
             value=config["verification"]["enabled"],

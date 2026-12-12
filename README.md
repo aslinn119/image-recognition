@@ -4,7 +4,7 @@
 
 仓库地址：<https://github.com/aslinn119/image-recognition>
 
-**当前进度：A的完整建库、B的TF-IDF检索、Streamlit界面和直接SIFT匹配对比脚本已实现。C的几何验证与统一评测尚未合并到main。** A的接口与缓存交接详见[交接说明](docs/A_HANDOFF.md)。几何验证尚未接通时，界面会提示并展示初排结果。
+**当前进度：** 建库、TF-IDF 检索、几何验证和公共评测均已集成。按需验证可运行 `python -m streamlit run scripts/adaptive_app.py`，详见[复测记录](results/C/adaptive/README.md)。
 
 ## 先看这里 每个人往哪里交
 

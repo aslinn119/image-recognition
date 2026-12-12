@@ -97,12 +97,19 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
 
     ordered = sorted(initial.candidates, key=lambda c: c.initial_rank)
     workers = settings.get("workers", 1)
-    if workers > 1 and settings["enabled"]:
+    def verify_batch(batch):
+        if workers <= 1 or not settings["enabled"]:
+            return list(map(verify_one, batch))
         from concurrent.futures import ThreadPoolExecutor
         with ThreadPoolExecutor(max_workers=min(workers, 8)) as pool:
-            candidates = list(pool.map(verify_one, ordered))
-    else:
-        candidates = list(map(verify_one, ordered))
+            return list(pool.map(verify_one, batch))
+
+    first = settings.get("first_pass", len(ordered)) if settings["enabled"] else len(ordered)
+    candidates = verify_batch(ordered[:first])
+    if first < len(ordered):
+        needed = config["retrieval"]["display_top_k"]
+        if sum(item.verified for item in candidates) < needed:
+            candidates.extend(verify_batch(ordered[first:]))
     if settings["enabled"]:
         candidates.sort(key=lambda c: (not c.verified, -c.inliers if c.verified else 0, c.initial_rank))
         for rank, item in enumerate(candidates, 1):
