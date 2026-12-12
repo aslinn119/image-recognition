@@ -1,0 +1,30 @@
+{
+  "base_commit": "0babd04d3a5ef5432e62901989d7a47be8c3c577",
+  "gallery_images": 120,
+  "queries_per_setting": 36,
+  "settings": [
+    128,
+    256,
+    512
+  ],
+  "annotations": {
+    "gallery.csv": {
+      "sha256": "7b9ba38710c2f67b85ac02ddd3b313ea119ff2834c5624f6619908b159af5bd0",
+      "rows": 120
+    },
+    "queries.csv": {
+      "sha256": "dfb5ac1569dd08920f0a00fefa5c5b7afc6be9a098b86a5e8271bffe068e1a75",
+      "rows": 36
+    },
+    "qrels.csv": {
+      "sha256": "f956236b52a12ebeabb319613e799701ffc565ed77fe2140a6d6426259bd03c9",
+      "rows": 360
+    }
+  },
+  "validation": "原始排名重算Top-1、P@5，与逐查询耗时及汇总值一致",
+  "actual_opencv_versions": {
+    "128": "5.1.0",
+    "256": "5.1.0",
+    "512": "5.1.0"
+  }
+}
