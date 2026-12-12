@@ -24,6 +24,7 @@ from image_retrieval.retrieval import (
     save_retrieval_model,
 )
 from image_retrieval.features import load_features
+from image_retrieval.robust import retry_weak
 from image_retrieval.verification import draw_match_visualization, verify_and_rerank
 
 PREVIEW_MAX_HEIGHT = 220
@@ -78,6 +79,8 @@ def _run_search(cache: Path, cfg: dict[str, Any], gallery, query: bytes, suffix:
     with TemporaryDirectory(dir=cache) as folder:
         path = Path(folder) / ("query" + suffix)
         path.write_bytes(query)
+        started = perf_counter()
+        action = "skipped"
         try:
             res, feat = _search_with_features(path, index, model, cfg)
         except NotImplementedError:
@@ -97,6 +100,10 @@ def _run_search(cache: Path, cfg: dict[str, Any], gallery, query: bytes, suffix:
                 times["total_ms"] = initial_times["total_ms"] + ms
                 ranked.timings_ms = times
                 res = ranked
+        if verify and not warning:
+            res, feat, action = retry_weak(path, index, model, cfg, res, feat)
+            if action != "skipped":
+                res.timings_ms["total_ms"] = (perf_counter() - started) * 1000
 
     # 只存字节与特征结果，临时文件随当次查询释放。
     st.session_state["last_search"] = {
@@ -105,6 +112,7 @@ def _run_search(cache: Path, cfg: dict[str, Any], gallery, query: bytes, suffix:
         "elapsed_ms": res.timings_ms.get("total_ms"),
         "query": query,
         "warning": warning,
+        "retry": action,
     }
     return True
 
@@ -219,24 +227,53 @@ def _show_compare_table(items) -> None:
     st.dataframe(rows, width="stretch", hide_index=True)
 
 
+def _match_notice(candidates, threshold):
+    """提示只影响展示，不改动几何验证结果与评测排名。"""
+    if not candidates or all(c.verification_status in {"not_run", "disabled"} for c in candidates):
+        return None
+    incomplete = any(c.verification_status not in {
+        "verified", "insufficient_matches", "insufficient_inliers", "model_failed"
+    } for c in candidates)
+    best = max((c.inliers for c in candidates if c.verified), default=0)
+    if incomplete:
+        return "部分候选未能完成验证，请检查特征缓存与配置。"
+    if not best:
+        return "当前候选中未找到可靠匹配。请尝试换个角度或改善光照。"
+    if best < threshold:
+        return f"匹配证据较弱，最多只有 {best} 对内点，低于提示阈值 {threshold}。请核对候选图。"
+    return None
+
+
 def _show_results(saved: dict[str, Any] | None, k: int, config: dict[str, Any]) -> None:
     items = saved["result"].candidates[:k] if saved is not None else []
     if saved is not None:
         if saved["warning"]:
             st.warning(saved["warning"])
-        summary = f"显示 {len(items)} 张"
+        if saved.get("retry") == "adopted":
+            st.caption("已采用增强后的查询特征，耗时包含两次检索。")
+        elif saved.get("retry") == "retained":
+            st.caption("增强后证据仍不足，保留原始排名。")
+        summary = f"候选图 {len(items)} 张"
         if saved["elapsed_ms"] is not None:
             summary += f" · 查询耗时 {saved['elapsed_ms']:.1f} 毫秒"
         st.caption(summary)
 
-    tab1, tab2 = st.tabs(["Top-K 检索结果", "初排与重排对比"])
+    threshold = config["verification"].get("notice_min_inliers")
+    notice = _match_notice(saved["result"].candidates, threshold) if saved and threshold else None
+    if notice:
+        st.warning(notice)
+    tab1, tab2 = st.tabs(["候选图（仅供参考）" if notice else "Top-K 检索结果", "初排与重排对比"])
     with tab1:
         if saved is None:
             st.info("检索完成后，结果会显示在这里。")
         elif not items:
             st.info(saved["result"].message or "没有可显示的候选图片")
         else:
-            _show_cards(items)
+            if notice:
+                with st.expander("查看候选图片"):
+                    _show_cards(items)
+            else:
+                _show_cards(items)
     with tab2:
         if saved is None:
             st.info("检索完成后，初排与重排对比明细会显示在这里。")
@@ -303,7 +340,13 @@ def run_app(config: dict[str, Any]) -> None:
             on_change=_clear_result,
         )
 
-        mutual = st.checkbox("双向匹配", value=config["verification"].get("mutual_nearest", False),
+        robust = st.checkbox("增强检索", value=config["verification"].get("retry_weak", False),
+                             disabled=not verify, on_change=_clear_result,
+                             help="并行验证并复用图库特征。证据不足时尝试提亮或锐化一次，可能增加耗时。")
+        if robust and verify:
+            config = {**config, "verification": {**config["verification"], "workers": 4,
+                      "reuse_gallery_features": True, "notice_min_inliers": 12, "retry_weak": True}}
+        mutual = st.checkbox("双向匹配", value=robust or config["verification"].get("mutual_nearest", False),
                              disabled=not verify, on_change=_clear_result)
         config = {**config, "verification": {**config["verification"], "enabled": verify,
                                               "mutual_nearest": mutual}}
