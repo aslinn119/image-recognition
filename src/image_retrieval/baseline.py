@@ -60,7 +60,7 @@ def _load_qrels(path: Path) -> dict[str, set[str]]:
 
 
 def _get_features(rel_path: str, cfg: dict[str, Any], cache_dir: Path, use_cache: bool) -> FeatureSet:
-    # 复用A的内容摘要、配置、版本与损坏检测，不维护另一套弱缓存规则。
+    # 直接复用 A 的特征缓存读取。
     if use_cache:
         return extract_or_load(rel_path, cfg, cache_dir)[0]
     return extract_features(rel_path, cfg)
