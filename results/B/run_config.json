@@ -1,0 +1,122 @@
+{
+  "config": {
+    "schema_version": 1,
+    "paths": {
+      "gallery": "data/gallery",
+      "queries": "data/queries",
+      "annotations": "data/annotations",
+      "cache": "cache",
+      "results": "results"
+    },
+    "features": {
+      "method": "SIFT",
+      "max_image_side": 1024,
+      "max_features": 1500
+    },
+    "vocabulary": {
+      "size": 128,
+      "max_descriptors_per_image": 300,
+      "random_seed": 42
+    },
+    "retrieval": {
+      "candidate_count": 20,
+      "display_top_k": 5
+    },
+    "verification": {
+      "enabled": true,
+      "model": "homography",
+      "ratio_threshold": 0.75,
+      "ransac_reprojection_threshold": 4.0,
+      "min_inliers": 8
+    }
+  },
+  "ratio_threshold": 0.75,
+  "use_cache": true,
+  "gallery_csv": "data/annotations/gallery.csv",
+  "queries_csv": "data/annotations/queries.csv",
+  "qrels_csv": "data/annotations/qrels.csv",
+  "gallery_total": 120,
+  "gallery_valid": 120,
+  "bad_gallery": [],
+  "environment": {
+    "python": "3.10.11",
+    "platform": "Windows-10-10.0.22621-SP0",
+    "opencv": "4.13.0",
+    "numpy": "2.2.6",
+    "cpu": "Intel(R) Core(TM) i7-14650HX"
+  },
+  "summaries": [
+    {
+      "method": "baseline_bf_sift",
+      "num_pos_queries": 36,
+      "num_distractor_queries": 0,
+      "num_bad_queries": 0,
+      "precision_at_5": "0.9889",
+      "top1_accuracy": "1.0000",
+      "avg_total_ms": "651.964",
+      "avg_feature_ms": "175.761",
+      "avg_search_ms": "476.203",
+      "gallery_prep_ms": "870.815",
+      "distractor_with_results": 0,
+      "distractor_avg_top1_score": "0.0000",
+      "pos_avg_top1_score": "409.1111"
+    },
+    {
+      "method": "bow_tfidf",
+      "num_pos_queries": 36,
+      "num_distractor_queries": 0,
+      "num_bad_queries": 0,
+      "precision_at_5": "0.8722",
+      "top1_accuracy": "0.9444",
+      "avg_total_ms": "276.740",
+      "avg_feature_ms": "256.535",
+      "avg_search_ms": "20.205",
+      "gallery_prep_ms": "2267.139",
+      "distractor_with_results": 0,
+      "distractor_avg_top1_score": "0.0000",
+      "pos_avg_top1_score": "0.9041"
+    }
+  ],
+  "git_commit": "0babd04d3a5ef5432e62901989d7a47be8c3c577",
+  "input_sha256": {
+    "data/annotations/gallery.csv": "7b9ba38710c2f67b85ac02ddd3b313ea119ff2834c5624f6619908b159af5bd0",
+    "data/annotations/queries.csv": "dfb5ac1569dd08920f0a00fefa5c5b7afc6be9a098b86a5e8271bffe068e1a75",
+    "data/annotations/qrels.csv": "f956236b52a12ebeabb319613e799701ffc565ed77fe2140a6d6426259bd03c9"
+  },
+  "index": {
+    "valid_images": 120,
+    "counts_shape": [
+      120,
+      128
+    ],
+    "vocabulary_shape": [
+      128,
+      128
+    ],
+    "total_descriptors": 123232,
+    "sampled_descriptors": 35821,
+    "timings_ms": {
+      "feature_preparation": 34550.102,
+      "vocabulary_training": 6270.062,
+      "encoding": 456.919,
+      "total_build": 46796.115
+    }
+  },
+  "comparison": {
+    "methods": [
+      "SIFT BFMatcher L2 + Lowe ratio test by good-match count",
+      "SIFT visual words + TF-IDF cosine initial ranking"
+    ],
+    "geometric_verification_applied": false,
+    "queries_per_method": 36,
+    "runs_per_query": 1,
+    "online_latency_includes": [
+      "query SIFT extraction",
+      "matching or encoding and ranking"
+    ],
+    "online_latency_excludes": [
+      "offline index construction",
+      "gallery or model loading"
+    ]
+  }
+}
