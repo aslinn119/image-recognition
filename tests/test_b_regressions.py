@@ -21,6 +21,30 @@ from image_retrieval.build_index import build_index
 from image_retrieval.contracts import SearchResult
 
 
+class SearchControls(unittest.TestCase):
+    def test_enhanced_toggle(self):
+        from streamlit.testing.v1 import AppTest
+
+        self.addCleanup(cv2.setNumThreads, cv2.getNumThreads())
+        for name, first in (("formal", None), ("adaptive", 20)):
+            with self.subTest(name=name), patch.object(app, "_show_results") as show:
+                ui = AppTest.from_file(str(ROOT / "scripts" / f"{name}_app.py")).run()
+                self.assertTrue(ui.checkbox(key="robust").value)
+                ui.checkbox(key="mutual").uncheck().run()
+                for on in (False, True, False):
+                    ui.checkbox(key="robust").set_value(on).run()
+                    self.assertFalse(ui.exception)
+                    cfg = show.call_args.args[2]
+                    v = cfg["verification"]
+                    self.assertEqual(v["retry_weak"], on)
+                    self.assertEqual(v["reuse_gallery_features"], on)
+                    self.assertEqual(v["workers"], 4 if on else 1)
+                    self.assertEqual(v.get("notice_min_inliers"), 12 if on else None)
+                    self.assertFalse(v["mutual_nearest"])
+                    self.assertEqual(v.get("first_pass"), first)
+                    self.assertEqual(cfg["retrieval"]["candidate_count"], 25)
+
+
 class BRegressions(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

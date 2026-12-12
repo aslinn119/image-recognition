@@ -348,16 +348,21 @@ def run_app(config: dict[str, Any]) -> None:
             on_change=_clear_result,
         )
 
-        robust = st.checkbox("增强检索", value=config["verification"].get("retry_weak", False),
+        settings = config["verification"].copy()
+        robust = st.checkbox("增强检索", key="robust", value=settings.get("retry_weak", False),
                              disabled=not verify, on_change=_clear_result,
                              help="并行验证并复用图库特征。证据不足时尝试提亮或锐化一次，可能增加耗时。")
-        if robust and verify:
-            config = {**config, "verification": {**config["verification"], "workers": 4,
-                      "reuse_gallery_features": True, "notice_min_inliers": 12, "retry_weak": True}}
-        mutual = st.checkbox("双向匹配", value=robust or config["verification"].get("mutual_nearest", False),
+        settings["retry_weak"] = verify and robust
+        if settings["retry_weak"]:
+            settings.update(workers=4, reuse_gallery_features=True, notice_min_inliers=12)
+        else:
+            # 演示入口预设了增强参数，取消勾选时恢复基础验证行为。
+            settings.update(workers=1, reuse_gallery_features=False)
+            settings.pop("notice_min_inliers", None)
+        mutual = st.checkbox("双向匹配", key="mutual", value=settings.get("mutual_nearest", False),
                              disabled=not verify, on_change=_clear_result)
-        config = {**config, "verification": {**config["verification"], "enabled": verify,
-                                              "mutual_nearest": mutual, "retry_weak": verify and robust}}
+        settings.update(enabled=verify, mutual_nearest=mutual)
+        config = {**config, "verification": settings}
 
     saved = st.session_state.get("last_search")
     left, right = st.columns([1, 2.2], gap="medium")
