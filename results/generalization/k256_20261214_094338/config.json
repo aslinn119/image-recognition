@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "paths": {
+    "gallery": "data/gallery",
+    "queries": "data/queries",
+    "annotations": "data/annotations",
+    "cache": "cache/a_k256",
+    "results": "results"
+  },
+  "features": {
+    "method": "SIFT",
+    "max_image_side": 1024,
+    "max_features": 1500
+  },
+  "vocabulary": {
+    "size": 256,
+    "max_descriptors_per_image": 300,
+    "random_seed": 42
+  },
+  "retrieval": {
+    "candidate_count": 20,
+    "display_top_k": 5
+  },
+  "verification": {
+    "enabled": true,
+    "model": "homography",
+    "ratio_threshold": 0.75,
+    "ransac_reprojection_threshold": 4.0,
+    "min_inliers": 8
+  }
+}
