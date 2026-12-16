@@ -1,0 +1,58 @@
+{
+  "platform": "Windows-10-10.0.26200-SP0",
+  "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+  "cv": "5.1.0",
+  "np": "2.4.6",
+  "opencv_threads": 8,
+  "config": {
+    "schema_version": 1,
+    "paths": {
+      "gallery": "data/gallery",
+      "queries": "data/queries",
+      "annotations": "data/annotations",
+      "cache": "cache/a_k256",
+      "results": "results"
+    },
+    "features": {
+      "method": "SIFT",
+      "max_image_side": 1024,
+      "max_features": 1500
+    },
+    "vocabulary": {
+      "size": 256,
+      "max_descriptors_per_image": 300,
+      "random_seed": 42
+    },
+    "retrieval": {
+      "candidate_count": 20,
+      "display_top_k": 5
+    },
+    "verification": {
+      "enabled": true,
+      "model": "homography",
+      "ratio_threshold": 0.75,
+      "ransac_reprojection_threshold": 4.0,
+      "min_inliers": 8,
+      "workers": 4,
+      "mutual_nearest": false,
+      "min_inlier_ratio": 0.4,
+      "reuse_gallery_features": true,
+      "formal_gallery_cache": true
+    }
+  },
+  "source_hash": {
+    "app.py": "429441d5187b785760b72aa09a0f01b4904b3e4d01fd9fdc25973d07db222922",
+    "baseline.py": "7325f3b3a167e7f46dcc81dcd98cd7db0c0c5dd1321974aae736c9535d92830a",
+    "build_index.py": "f964c1a42fa7c08a53380ca4f6a5812de583ffc5a5599d6a852456d24abe818e",
+    "cli.py": "52082de3a3908687f545bd9eacafddbc70d4cb9122a85dacec5da5214c205275",
+    "config.py": "0902e868d23b23461141e4703e4742a4a1379dee91eb999eb5eb90e273ff07c5",
+    "contracts.py": "de198055b4687dc3b0f0af528d27a15691536176bd0a021518d5395d9a41a0a4",
+    "evaluate.py": "25acb53d90a25506d9e22310103cf0f4daf521892946ab75e10d249e50a325c6",
+    "features.py": "2021746436031ccf23e031b2ee74958cc25048e36408b6af86f21136cfa40f73",
+    "retrieval.py": "bb8facbf7ec586493c3bfe08f24920eba7eb7308733bcdc30ec579f39e8918c2",
+    "robust.py": "08b080b1aaa3bdfcdf74157f14b5ffc6daff0ca5ede3b7141156e1f4f6f8cf2b",
+    "verification.py": "7e79242db0559fc3fbb2fe7bc7126f6be2130a05c5e50b4e7f1c054f6fc0870e",
+    "vocabulary.py": "ebb053ababa7bd0b3b3e8789c67c017cc1b7d50708346d0f3de07b7e996102b6",
+    "__init__.py": "706c41f9ef3c9506d027cdb4bbd27fcaccc7b8124d24aedb9046b7e761d0711c"
+  }
+}

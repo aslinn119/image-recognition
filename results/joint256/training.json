@@ -1,0 +1,45 @@
+{
+  "samples": 1464168,
+  "images": 5000,
+  "total": 5570936,
+  "cache_s": 14.720390299989958,
+  "config": {
+    "schema_version": 1,
+    "paths": {
+      "gallery": "data/gallery",
+      "queries": "data/queries",
+      "annotations": "data/annotations",
+      "cache": "cache/a_k256",
+      "results": "results"
+    },
+    "features": {
+      "method": "SIFT",
+      "max_image_side": 1024,
+      "max_features": 1500
+    },
+    "vocabulary": {
+      "size": 256,
+      "max_descriptors_per_image": 300,
+      "random_seed": 42
+    },
+    "retrieval": {
+      "candidate_count": 20,
+      "display_top_k": 5
+    },
+    "verification": {
+      "enabled": true,
+      "model": "homography",
+      "ratio_threshold": 0.75,
+      "ransac_reprojection_threshold": 4.0,
+      "min_inliers": 8
+    }
+  },
+  "opencv": "5.1.0",
+  "numpy": "2.4.6",
+  "threads": 8,
+  "train5000_s": 245.40478019999864,
+  "hash5000": "7e55ee0803276e11434d05727f4cc525ee4304862696e0db89c2eda990b53516",
+  "encode5000_s": 4.812493700010236,
+  "train120_s": 3.715280900010839,
+  "hash120": "70be84313eb55207bed30b3e672655f612432c37e8bd251520a5011515afca46"
+}

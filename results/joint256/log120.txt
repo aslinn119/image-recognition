@@ -1,0 +1,137 @@
+data/gallery/book_01/01.jpg | 原始特征=694 | 抽样特征=300
+data/gallery/book_01/02.jpg | 原始特征=516 | 抽样特征=300
+data/gallery/book_01/03.jpg | 原始特征=725 | 抽样特征=300
+data/gallery/book_01/04.jpg | 原始特征=782 | 抽样特征=300
+data/gallery/book_01/05.jpg | 原始特征=794 | 抽样特征=300
+data/gallery/book_01/06.jpg | 原始特征=588 | 抽样特征=300
+data/gallery/book_01/07.jpg | 原始特征=566 | 抽样特征=300
+data/gallery/book_01/08.jpg | 原始特征=705 | 抽样特征=300
+data/gallery/book_01/09.jpg | 原始特征=762 | 抽样特征=300
+data/gallery/book_01/10.jpg | 原始特征=712 | 抽样特征=300
+data/gallery/book_02/01.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/02.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/03.jpg | 原始特征=1501 | 抽样特征=300
+data/gallery/book_02/04.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/05.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/06.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/07.jpg | 原始特征=1501 | 抽样特征=300
+data/gallery/book_02/08.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_02/09.jpg | 原始特征=1501 | 抽样特征=300
+data/gallery/book_02/10.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_03/01.jpg | 原始特征=1023 | 抽样特征=300
+data/gallery/book_03/02.jpg | 原始特征=1103 | 抽样特征=300
+data/gallery/book_03/03.jpg | 原始特征=1116 | 抽样特征=300
+data/gallery/book_03/04.jpg | 原始特征=1197 | 抽样特征=300
+data/gallery/book_03/05.jpg | 原始特征=1362 | 抽样特征=300
+data/gallery/book_03/06.jpg | 原始特征=1247 | 抽样特征=300
+data/gallery/book_03/07.jpg | 原始特征=670 | 抽样特征=300
+data/gallery/book_03/08.jpg | 原始特征=1225 | 抽样特征=300
+data/gallery/book_03/09.jpg | 原始特征=1191 | 抽样特征=300
+data/gallery/book_03/10.jpg | 原始特征=1482 | 抽样特征=300
+data/gallery/book_04/01.jpg | 原始特征=1501 | 抽样特征=300
+data/gallery/book_04/02.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/03.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/04.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/05.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/06.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/07.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/08.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/09.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/book_04/10.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/package_01/01.jpg | 原始特征=868 | 抽样特征=300
+data/gallery/package_01/02.jpg | 原始特征=655 | 抽样特征=300
+data/gallery/package_01/03.jpg | 原始特征=730 | 抽样特征=300
+data/gallery/package_01/04.jpg | 原始特征=715 | 抽样特征=300
+data/gallery/package_01/05.jpg | 原始特征=432 | 抽样特征=300
+data/gallery/package_01/06.jpg | 原始特征=704 | 抽样特征=300
+data/gallery/package_01/07.jpg | 原始特征=622 | 抽样特征=300
+data/gallery/package_01/08.jpg | 原始特征=775 | 抽样特征=300
+data/gallery/package_01/09.jpg | 原始特征=867 | 抽样特征=300
+data/gallery/package_01/10.jpg | 原始特征=793 | 抽样特征=300
+data/gallery/package_02/01.jpg | 原始特征=1052 | 抽样特征=300
+data/gallery/package_02/02.jpg | 原始特征=719 | 抽样特征=300
+data/gallery/package_02/03.jpg | 原始特征=555 | 抽样特征=300
+data/gallery/package_02/04.jpg | 原始特征=677 | 抽样特征=300
+data/gallery/package_02/05.jpg | 原始特征=1262 | 抽样特征=300
+data/gallery/package_02/06.jpg | 原始特征=329 | 抽样特征=300
+data/gallery/package_02/07.jpg | 原始特征=755 | 抽样特征=300
+data/gallery/package_02/08.jpg | 原始特征=1345 | 抽样特征=300
+data/gallery/package_02/09.jpg | 原始特征=895 | 抽样特征=300
+data/gallery/package_02/10.jpg | 原始特征=943 | 抽样特征=300
+data/gallery/package_03/01.jpg | 原始特征=1290 | 抽样特征=300
+data/gallery/package_03/02.jpg | 原始特征=619 | 抽样特征=300
+data/gallery/package_03/03.jpg | 原始特征=1130 | 抽样特征=300
+data/gallery/package_03/04.jpg | 原始特征=571 | 抽样特征=300
+data/gallery/package_03/05.jpg | 原始特征=617 | 抽样特征=300
+data/gallery/package_03/06.jpg | 原始特征=854 | 抽样特征=300
+data/gallery/package_03/07.jpg | 原始特征=683 | 抽样特征=300
+data/gallery/package_03/08.jpg | 原始特征=878 | 抽样特征=300
+data/gallery/package_03/09.jpg | 原始特征=489 | 抽样特征=300
+data/gallery/package_03/10.jpg | 原始特征=233 | 抽样特征=233
+data/gallery/package_04/01.jpg | 原始特征=478 | 抽样特征=300
+data/gallery/package_04/02.jpg | 原始特征=468 | 抽样特征=300
+data/gallery/package_04/03.jpg | 原始特征=680 | 抽样特征=300
+data/gallery/package_04/04.jpg | 原始特征=342 | 抽样特征=300
+data/gallery/package_04/05.jpg | 原始特征=409 | 抽样特征=300
+data/gallery/package_04/06.jpg | 原始特征=497 | 抽样特征=300
+data/gallery/package_04/07.jpg | 原始特征=188 | 抽样特征=188
+data/gallery/package_04/08.jpg | 原始特征=343 | 抽样特征=300
+data/gallery/package_04/09.jpg | 原始特征=370 | 抽样特征=300
+data/gallery/package_04/10.jpg | 原始特征=328 | 抽样特征=300
+data/gallery/poster_01/01.jpg | 原始特征=1280 | 抽样特征=300
+data/gallery/poster_01/02.jpg | 原始特征=896 | 抽样特征=300
+data/gallery/poster_01/03.jpg | 原始特征=981 | 抽样特征=300
+data/gallery/poster_01/04.jpg | 原始特征=1119 | 抽样特征=300
+data/gallery/poster_01/05.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_01/06.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_01/07.jpg | 原始特征=921 | 抽样特征=300
+data/gallery/poster_01/08.jpg | 原始特征=862 | 抽样特征=300
+data/gallery/poster_01/09.jpg | 原始特征=813 | 抽样特征=300
+data/gallery/poster_01/10.jpg | 原始特征=1160 | 抽样特征=300
+data/gallery/poster_02/01.jpg | 原始特征=1475 | 抽样特征=300
+data/gallery/poster_02/02.jpg | 原始特征=1096 | 抽样特征=300
+data/gallery/poster_02/03.jpg | 原始特征=1314 | 抽样特征=300
+data/gallery/poster_02/04.jpg | 原始特征=1481 | 抽样特征=300
+data/gallery/poster_02/05.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_02/06.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_02/07.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_02/08.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_02/09.jpg | 原始特征=1141 | 抽样特征=300
+data/gallery/poster_02/10.jpg | 原始特征=985 | 抽样特征=300
+data/gallery/poster_03/01.jpg | 原始特征=808 | 抽样特征=300
+data/gallery/poster_03/02.jpg | 原始特征=828 | 抽样特征=300
+data/gallery/poster_03/03.jpg | 原始特征=819 | 抽样特征=300
+data/gallery/poster_03/04.jpg | 原始特征=866 | 抽样特征=300
+data/gallery/poster_03/05.jpg | 原始特征=735 | 抽样特征=300
+data/gallery/poster_03/06.jpg | 原始特征=849 | 抽样特征=300
+data/gallery/poster_03/07.jpg | 原始特征=1151 | 抽样特征=300
+data/gallery/poster_03/08.jpg | 原始特征=899 | 抽样特征=300
+data/gallery/poster_03/09.jpg | 原始特征=632 | 抽样特征=300
+data/gallery/poster_03/10.jpg | 原始特征=928 | 抽样特征=300
+data/gallery/poster_04/01.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/02.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/03.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/04.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/05.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/06.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/07.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/08.jpg | 原始特征=1500 | 抽样特征=300
+data/gallery/poster_04/09.jpg | 原始特征=1068 | 抽样特征=300
+data/gallery/poster_04/10.jpg | 原始特征=1501 | 抽样特征=300
+
+参与训练的有效图片数: 120
+训练描述子总数: 35821
+训练样本矩阵形状: (35821, 128)
+
+开始训练视觉词典
+词典规模 K: 256
+随机种子: 42
+
+视觉词典训练完成
+词典形状: (256, 128)
+词典数据类型: float32
+聚类总误差: 2492151160.577
+平均聚类误差: 69572.35
+非空聚类数: 256
+最小聚类样本数: 72
+最大聚类样本数: 668

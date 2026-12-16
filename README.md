@@ -179,3 +179,9 @@ git push origin main
 加载图库后，在侧栏开启“几何验证”“增强检索”和“双向匹配”，上传查询图并开始检索。普通模式保持原设置。增强模式用 4 个线程验证候选并缓存图库特征。没有可靠匹配时会折叠展示候选，仍可展开核对。详见[复测方法与限制](results/C/robust/README.md)。
 
 正式 120 张图库演示可在项目根目录运行 `python -m streamlit run scripts/formal_app.py`，首次使用请重建索引，已有对应索引可直接加载。[正式图库性能复测](results/C/formal/README.md)
+
+## 5000 张图库扩展与词典训练实验
+
+- [图库规模扩展](results/scale5000/) 固定原图库训练的词典，比较 120 至 5000 张的检索质量与耗时。
+- [联合训练对照](results/joint256/) 固定 5000 张图库，对比用 120 张和 5000 张训练的两套 256 词词典。
+- [数据来源及运行步骤](scripts/scale5000/) 可直接执行 `python scripts/scale5000/audit.py` 核对排名与指标，无须下载干扰图。
