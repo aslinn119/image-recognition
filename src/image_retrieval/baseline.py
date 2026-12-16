@@ -18,6 +18,7 @@ from .build_index import load_index, extract_or_load
 from .config import PROJECT_ROOT, load_config, resolve_project_path
 from .contracts import Candidate, FeatureSet, SearchResult
 from .features import extract_features
+from .metrics import average_precision
 from .retrieval import _check_model, build_retrieval_model, load_retrieval_model, search as bow_search
 
 PER_QUERY_FIELDS = [
@@ -27,6 +28,7 @@ PER_QUERY_FIELDS = [
     "status",
     "num_relevant",
     "returned_count",
+    "ap",
     "precision_at_5",
     "top1_hit",
     "top1_score",
@@ -156,6 +158,7 @@ def _eval_queries(
     search_fn,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     per_query: list[dict[str, Any]] = []
+    aps = []
     pos_p5: list[float] = []
     pos_top1: list[float] = []
     pos_top1_scores: list[float] = []
@@ -175,6 +178,7 @@ def _eval_queries(
 
         res: SearchResult = search_fn(q_rel)
         cands = res.candidates
+        ap = None
         top5 = cands[:5]
         top1_score = cands[0].initial_score if cands else 0.0
         if res.query_status == "not_run":
@@ -203,6 +207,8 @@ def _eval_queries(
                 p5 = hits5 / 5.0
                 top1_hit = 1.0 if (cands and cands[0].image_id in rel_ids) else 0.0
                 pos_p5.append(p5)
+                ap = average_precision([c.image_id for c in cands], rel_ids)
+                aps.append(ap)
                 pos_top1.append(top1_hit)
                 if cands:
                     pos_top1_scores.append(top1_score)
@@ -219,6 +225,7 @@ def _eval_queries(
             "query_path": q_rel,
             "query_type": q_type,
             "status": status,
+            "ap": ap,
             "num_relevant": len(rel_ids),
             "returned_count": len(cands),
             "precision_at_5": f"{p5:.4f}" if isinstance(p5, float) else "",
@@ -235,6 +242,7 @@ def _eval_queries(
 
     summary = {
         "method": method,
+        "mAP": _mean(aps) if aps else None,
         "num_pos_queries": len(pos_p5),
         "num_distractor_queries": neg_total,
         "num_bad_queries": bad_count,
@@ -299,12 +307,14 @@ def run_baseline(
     summaries: list[dict[str, Any]] = []
     raw_dir = output_dir / "raw"
 
+    # Evaluate all returned matches. Direct SIFT omits images with zero good matches.
+    full = {**cfg, "retrieval": {**cfg["retrieval"], "candidate_count": len(gallery_rows)}}
     base_summary, base_rows = _eval_queries(
         "baseline_bf_sift",
         query_rows,
         qrels,
         prep_ms,
-        lambda q_rel: baseline_search(q_rel, db_feats, cfg, ratio=ratio)[0],
+        lambda q_rel: baseline_search(q_rel, db_feats, full, ratio=ratio)[0],
     )
     summaries.append(base_summary)
     _write_csv(raw_dir / "baseline_per_query.csv", PER_QUERY_FIELDS, base_rows)
@@ -314,12 +324,13 @@ def run_baseline(
         print("提示：cache/ 下尚未生成词袋索引（GalleryIndex），本次仅输出 Baseline 评测结果。")
     else:
         index, model, bow_load_ms = bow
+        full["retrieval"]["candidate_count"] = len(index.entries)
         bow_summary, bow_rows = _eval_queries(
             "bow_tfidf",
             query_rows,
             qrels,
             bow_load_ms,
-            lambda q_rel: bow_search(q_rel, index, model, cfg),
+            lambda q_rel: bow_search(q_rel, index, model, full),
         )
         summaries.append(bow_summary)
         _write_csv(raw_dir / "bow_per_query.csv", PER_QUERY_FIELDS, bow_rows)

@@ -1,0 +1,11 @@
+{
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.26200-SP0",
+  "processor": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+  "machine": "AMD64",
+  "packages": {
+    "opencv-contrib-python": "4.10.0.84",
+    "opencv-python": "5.1.0.95",
+    "numpy": "2.4.6"
+  }
+}

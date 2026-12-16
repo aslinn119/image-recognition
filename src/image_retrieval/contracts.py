@@ -51,6 +51,7 @@ class RetrievalModel:
     idf: np.ndarray  # (K,)
     gallery_vectors: np.ndarray  # (G, K), normalized TF-IDF
     metadata: dict[str, Any]
+    inverted: Any = None
 
 
 @dataclass

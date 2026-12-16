@@ -12,6 +12,7 @@ from importlib.metadata import packages_distributions, version
 from statistics import mean
 from time import perf_counter
 
+from .metrics import average_precision, reranked_ids
 from .config import PROJECT_ROOT, load_config, resolve_project_path
 
 
@@ -71,6 +72,7 @@ def evaluate(query_manifest: str | Path, relevance_file: str | Path,
     load_ms = (perf_counter() - start) * 1000
     rows = []
     rankings = []
+    full_rows = []
     on = {**config, "verification": {**config["verification"], "enabled": True}}
     off = {**config, "verification": {**config["verification"], "enabled": False}}
     for query in queries:
@@ -78,8 +80,9 @@ def evaluate(query_manifest: str | Path, relevance_file: str | Path,
         path = resolve_project_path(query["relative_path"])
         relevant = {key for key, value in labels[qid].items() if value}
         start = perf_counter()
-        initial, features = _search_with_features(path, index, model, off)
-        search_ms = (perf_counter() - start) * 1000
+        full_ids = []
+        initial, features = _search_with_features(path, index, model, off, full_ids=full_ids)
+        search_ms = initial.timings_ms.get("total_ms", 0.0)
         start = perf_counter()
         if features is None or features.status == "read_error":
             raise ValueError(f"查询图片无法读取，请修正后重跑：{qid} {path}")
@@ -90,7 +93,10 @@ def evaluate(query_manifest: str | Path, relevance_file: str | Path,
             ids = [c.image_id for c in result.candidates]
             if len(ids) != len(set(ids)):
                 raise ValueError(f"候选包含重复 image_id：{qid}")
-            rows.append(dict(query_id=qid, mode=mode, positive=bool(relevant),
+            order = reranked_ids(full_ids, ids)
+            ap = average_precision(order, relevant)
+            full_rows.append(dict(query_id=qid, mode=mode, image_ids=json.dumps(order, ensure_ascii=False)))
+            rows.append(dict(ap=ap, query_id=qid, mode=mode, positive=bool(relevant),
                              returned=len(ids), top1=int(bool(ids) and ids[0] in relevant) if relevant else None,
                              precision_at_5=len(relevant.intersection(ids[:5])) / 5 if relevant else None,
                              online_ms=elapsed, query_status=features.status, message=result.message))
@@ -108,10 +114,12 @@ def evaluate(query_manifest: str | Path, relevance_file: str | Path,
         positives = [row for row in group if row["positive"]]
         summary["modes"][mode] = dict(positive_count=len(positives),
             no_target_count=len(group) - len(positives),
+            mAP=mean(r["ap"] for r in positives) if positives else None,
             top1=mean(r["top1"] for r in positives) if positives else None,
             precision_at_5=mean(r["precision_at_5"] for r in positives) if positives else None,
             mean_online_ms=mean(r["online_ms"] for r in group))
     _write_rows(out / "queries.csv", rows)
+    _write_rows(out / "full_rankings.csv", full_rows)
     rank_file = out / "rankings.csv"
     if rankings:
         _write_rows(rank_file, rankings)

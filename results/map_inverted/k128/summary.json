@@ -1,0 +1,22 @@
+{
+  "load_ms": 3981.7094999889378,
+  "query_count": 36,
+  "modes": {
+    "off": {
+      "positive_count": 36,
+      "no_target_count": 0,
+      "mAP": 0.8391143536911664,
+      "top1": 0.9444444444444444,
+      "precision_at_5": 0.8722222222222222,
+      "mean_online_ms": 96.69268888521603
+    },
+    "on": {
+      "positive_count": 36,
+      "no_target_count": 0,
+      "mAP": 0.9072983434295936,
+      "top1": 1,
+      "precision_at_5": 0.9944444444444445,
+      "mean_online_ms": 356.37359721941823
+    }
+  }
+}

@@ -60,7 +60,7 @@ def main(out):
                 for mode, metrics in summary["modes"].items():
                     rows.append(dict(k=k,run=run,profile=profile,mode=mode,opencv_threads=cv2.getNumThreads(),
                                      queries=summary["query_count"],top1=metrics["top1"],
-                                     precision_at_5=metrics["precision_at_5"],online_ms=metrics["mean_online_ms"],
+                                     mAP=metrics["mAP"],precision_at_5=metrics["precision_at_5"],online_ms=metrics["mean_online_ms"],
                                      matches_archived_rankings=rank==historical))
                 print(k,run,profile,rank==historical,round(summary["modes"]["on"]["mean_online_ms"],2),flush=True)
     with (out/"comparison.csv").open("w",encoding="utf-8-sig",newline="") as handle:

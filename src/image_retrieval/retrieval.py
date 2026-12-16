@@ -15,6 +15,7 @@ import numpy as np
 from .config import PROJECT_ROOT, resolve_project_path
 from .contracts import Candidate, FeatureSet, GalleryIndex, RetrievalModel, SearchResult
 from .features import extract_features
+from .inverted import InvertedIndex
 from .vocabulary import encode_counts
 
 
@@ -61,7 +62,27 @@ def build_retrieval_model(index: GalleryIndex, config: dict[str, Any]) -> Retrie
         "idf": "ln((N + 1) / (df + 1)) + 1",
         "norm": "l2",
     }
-    return RetrievalModel(idf, mat, meta)
+    model = RetrievalModel(idf, mat, meta)
+    if config["retrieval"].get("backend") == "inverted":
+        model.inverted = InvertedIndex.build(mat)
+    return model
+
+
+def score_gallery(model, query_vector, backend="dense"):
+    """Compute cosine scores for normalized TF-IDF, including zero-score images."""
+    if backend == "dense":
+        scores = model.gallery_vectors @ query_vector
+    elif backend == "inverted":
+        if model.inverted is None:  # loaded models only persist the dense matrix
+            model.inverted = InvertedIndex.build(model.gallery_vectors)
+        scores = model.inverted.score(query_vector)
+    else:
+        raise ValueError(f"Unknown retrieval backend: {backend}")
+    return np.clip(scores, 0, 1)
+
+
+def rank_scores(scores, entries):
+    return sorted(range(len(scores)), key=lambda i: (-scores[i], entries[i].image_id))
 
 
 def search(query_path: str | Path, index: GalleryIndex, model: RetrievalModel,
@@ -72,7 +93,7 @@ def search(query_path: str | Path, index: GalleryIndex, model: RetrievalModel,
 
 def _search_with_features(query_path: str | Path, index: GalleryIndex,
                           model: RetrievalModel,
-                          config: dict[str, Any], *, gray_transform=None) -> tuple[SearchResult, FeatureSet | None]:
+                          config: dict[str, Any], *, gray_transform=None, full_ids=None) -> tuple[SearchResult, FeatureSet | None]:
     if not index.entries:
         return SearchResult([], message="图库索引为空"), None
     _check_model(index, model)
@@ -103,12 +124,16 @@ def _search_with_features(query_path: str | Path, index: GalleryIndex,
     res = []
     if q_vec.any():
         # 两边都已 L2 归一化，点积就是余弦相似度。
-        sim = np.clip(model.gallery_vectors @ q_vec, 0, 1)
-        idx = sorted(range(len(sim)), key=lambda i: (-sim[i], index.entries[i].image_id))
+        sim = score_gallery(model, q_vec, config["retrieval"].get("backend", "dense"))
+        idx = rank_scores(sim, index.entries)
         res = _take_candidates(idx, sim, index, feat, path, config["retrieval"]["candidate_count"])
     end = perf_counter()
     times["rank_ms"] = (end - t_encode) * 1000
     times["total_ms"] = (end - start) * 1000
+    if full_ids is not None and res:
+        # Full self-exclusion is evaluation-only. Keep the UI candidate limit intact.
+        full_ids.extend(c.image_id for c in _take_candidates(
+            idx, sim, index, feat, path, len(idx)))
     msg = "" if res else "没有可返回的候选图片"
     return SearchResult(res, times, msg, query_status="ok"), feat
 

@@ -185,3 +185,7 @@ git push origin main
 - [图库规模扩展](results/scale5000/) 固定原图库训练的词典，比较 120 至 5000 张的检索质量与耗时。
 - [联合训练对照](results/joint256/) 固定 5000 张图库，对比用 120 张和 5000 张训练的两套 256 词词典。
 - [数据来源及运行步骤](scripts/scale5000/) 可直接执行 `python scripts/scale5000/audit.py` 核对排名与指标，无须下载干扰图。
+
+## 公共 mAP 和倒排检索
+
+[实验对照与复现步骤](results/map_inverted/)包含 A、B、C 的逐查询 AP、汇总 mAP 和五档图库的索引性能。默认全库扫描。可通过 `configs/experiments/k256_inverted.json` 使用倒排检索。

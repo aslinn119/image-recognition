@@ -56,6 +56,7 @@ def report(out, manifest):
             empty=sum(r['query_status']=='no_features' for r in part)
             record=dict(group=group,mode=mode,n=n,top1_hits=hit,top1=hit/n,
                 hits_at_5=five,precision_at_5=five/(5*n),
+                mAP=sum(float(r["ap"]) for r in part)/n,
                 no_features=empty,mean_online_ms=ms)
             summary.append(record)
             result=f'Top-1 {hit}/{n} ({hit/n:.2%})   P@5 {five}/{5*n} ({five/(5*n):.2%})'
