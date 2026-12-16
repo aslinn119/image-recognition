@@ -253,7 +253,7 @@ def _show_results(saved: dict[str, Any] | None, k: int, config: dict[str, Any]) 
             st.caption("已采用增强后的查询特征，耗时包含两次检索。")
         elif saved.get("retry") == "retained":
             st.caption("增强后证据仍不足，保留原始排名。")
-        if config["verification"].get("first_pass") and saved["result"].candidates:
+        if (config["verification"].get("first_pass") or config["verification"].get("deep_search")) and saved["result"].candidates:
             checked = sum(c.verification_status not in {"not_run", "disabled"} for c in saved["result"].candidates)
             if checked:
                 st.caption(f"本次验证 {checked} 张候选图")
@@ -336,7 +336,7 @@ def run_app(config: dict[str, Any]) -> None:
                 n,
                 min(n, max(1, config["retrieval"]["display_top_k"])),
                 key="display_top_k",
-                on_change=_clear_result if config["verification"].get("first_pass") else None,
+                on_change=_clear_result if (config["verification"].get("first_pass") or st.session_state.get("deep_search")) else None,
             )
         if config["verification"].get("first_pass"):
             config = {**config, "retrieval": {**config["retrieval"], "display_top_k": k}}
@@ -362,6 +362,15 @@ def run_app(config: dict[str, Any]) -> None:
         mutual = st.checkbox("双向匹配", key="mutual", value=settings.get("mutual_nearest", False),
                              disabled=not verify, on_change=_clear_result)
         settings.update(enabled=verify, mutual_nearest=mutual)
+        if not settings.get("first_pass"):
+            deep = st.checkbox("深度检索", key="deep_search", value=settings.get("deep_search", False),
+                               disabled=not verify, on_change=_clear_result,
+                               help="先验证 20 张，证据不足时分批补验，最多 400 张。只使用当前图库，耗时可能增加。")
+            settings["deep_search"] = verify and deep
+            if settings["deep_search"]:
+                config = {**config, "retrieval": {**config["retrieval"],
+                          "candidate_count": 400, "display_top_k": k}}
+                st.caption("深度检索按显示数量判断是否补验，优先展示匹配点分散在不同图库特征上的结果。")
         config = {**config, "verification": settings}
 
     saved = st.session_state.get("last_search")

@@ -55,6 +55,28 @@ def _match(query, gallery, settings):
     return ("verified" if enough else "insufficient_inliers"), matches, inliers
 
 
+def _deep_prefix(ordered, verify_batch, needed):
+    """Verify disjoint batches and return the reordered prefix only."""
+    checked = []
+    for limit in (20, 50, *range(100, 401, 50)):
+        checked.extend(verify_batch(ordered[len(checked):limit]))
+        if len(checked) == len(ordered):
+            break
+        best = max((c.inliers for c, _ in checked if c.verified), default=0)
+        reliable = sum(c.verified and (limit <= 100 or distinct >= 8)
+                       for c, distinct in checked)
+        if reliable >= needed and best >= (16 if limit <= 100 else 32):
+            break
+
+    def priority(pair):
+        c, distinct = pair
+        if not c.verified:
+            return (2, 0, c.initial_rank)
+        return (int(distinct < 8), -c.inliers, c.initial_rank)
+
+    return [c for c, _ in sorted(checked, key=priority)]
+
+
 def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
                       index: GalleryIndex, config: dict[str, Any]) -> SearchResult:
     """保留初排分数；补充验证字段与final_rank；失败候选有明确状态。"""
@@ -64,17 +86,18 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
     cache = index.metadata.get("feature_cache", {})
     read_cached = _read_formal_features if settings.get("formal_gallery_cache") else _read_cached_features
 
+    deep = settings["enabled"] and settings.get("deep_search", False)
     def verify_one(original):
         item = replace(original, matches=0, inliers=0, inlier_ratio=0.0, verified=False,
                        verification_status="disabled", final_rank=original.initial_rank)
         if not settings["enabled"]:
-            return item
+            return item, 0
         if query_features.status != "ok":
             item.verification_status = "query_" + query_features.status
-            return item
+            return item, 0
         if item.image_id not in cache:
             item.verification_status = "cache_missing"
-            return item
+            return item, 0
         try:
             path = resolve_project_path(cache[item.image_id])
             if settings.get("reuse_gallery_features", False):
@@ -84,16 +107,17 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
                 gallery = load_features(path)
         except (OSError, ValueError, KeyError, EOFError, BadZipFile):
             item.verification_status = "cache_error"
-            return item
+            return item, 0
         if gallery.image_id != item.image_id or gallery.relative_path != item.relative_path:
             item.verification_status = "cache_mismatch"
-            return item
+            return item, 0
         status, matches, inliers = _match(query_features, gallery, settings)
         item.verification_status = status
         item.matches, item.inliers = len(matches), len(inliers)
         item.inlier_ratio = item.inliers / item.matches if item.matches else 0.0
         item.verified = status == "verified"
-        return item
+        distinct = len({m.trainIdx for m in inliers}) if deep and item.verified else 0
+        return item, distinct
 
     ordered = sorted(initial.candidates, key=lambda c: c.initial_rank)
     workers = settings.get("workers", 1)
@@ -104,14 +128,18 @@ def verify_and_rerank(query_features: FeatureSet, initial: SearchResult,
         with ThreadPoolExecutor(max_workers=min(workers, 8)) as pool:
             return list(pool.map(verify_one, batch))
 
-    first = settings.get("first_pass", len(ordered)) if settings["enabled"] else len(ordered)
-    candidates = verify_batch(ordered[:first])
-    if first < len(ordered):
-        needed = config["retrieval"]["display_top_k"]
-        if sum(item.verified for item in candidates) < needed:
-            candidates.extend(verify_batch(ordered[first:]))
+    if deep:
+        candidates = _deep_prefix(ordered, verify_batch, config["retrieval"]["display_top_k"])
+    else:
+        first = settings.get("first_pass", len(ordered)) if settings["enabled"] else len(ordered)
+        candidates = [c for c, _ in verify_batch(ordered[:first])]
+        if first < len(ordered):
+            needed = config["retrieval"]["display_top_k"]
+            if sum(item.verified for item in candidates) < needed:
+                candidates.extend(c for c, _ in verify_batch(ordered[first:]))
+        if settings["enabled"]:
+            candidates.sort(key=lambda c: (not c.verified, -c.inliers if c.verified else 0, c.initial_rank))
     if settings["enabled"]:
-        candidates.sort(key=lambda c: (not c.verified, -c.inliers if c.verified else 0, c.initial_rank))
         for rank, item in enumerate(candidates, 1):
             item.final_rank = rank
     timing = dict(initial.timings_ms)

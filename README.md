@@ -189,3 +189,7 @@ git push origin main
 ## 公共 mAP 和倒排检索
 
 [实验对照与复现步骤](results/map_inverted/)包含 A、B、C 的逐查询 AP、汇总 mAP 和五档图库的索引性能。默认全库扫描。可通过 `configs/experiments/k256_inverted.json` 使用倒排检索。
+
+## 可选的深度检索
+
+在常规界面打开几何验证并勾选“深度检索”，即可在当前图库内按需补验，最多 400 张。默认关闭。详见[成员 C 的 5,000 张图库实验、mAP 与计算代价](results/C/deep5000/)。
